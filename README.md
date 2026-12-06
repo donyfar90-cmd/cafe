@@ -1,19 +1,11 @@
-# KasirKu Cafe POS & Self-Order QR Meja
+# Kafe Nusantara - Self-Order Web & Sinkronisasi Kasir LAN (:8080)
 
-Sistem kasir kafe modern dengan **pengaturan Logo & Nama Kafe dinamis**, **Web Lokal QR Meja** untuk self-order pelanggan langsung dari HP tanpa instal aplikasi, serta **Aplikasi Kasir/Admin** yang otomatis menerima pesanan dan mencetak nota.
+## Kenapa di GitHub Pages (`*.github.io`) Belum Sinkron ke LAN `:8080`?
+1. **Mixed Content (HTTPS → HTTP):** Halaman `https://...github.io` memakai protokol **HTTPS**, sedangkan server lokal di HP Kasir (`:8080`) memakai **HTTP** (`http://192.168.x.x:8080`). Browser Android memblokir request dari situs HTTPS ke IP lokal HTTP.
+2. **Solusi:** Jalankan server lokal di HP Kasir (baik via aplikasi Kasir `:8080` maupun `python server_lan.py` di Termux), lalu arahkan QR Meja langsung ke alamat IP Wi-Fi Kasir:
+   `http://192.168.x.x:8080/index.html?meja=01&server=http://192.168.x.x:8080`
 
-## Alur Kerja Pemesanan Meja
-1. **Buka Aplikasi Admin/Kasir (`kasirku-cafe-admin.apk`)**:
-   - Aplikasi otomatis menjalankan server web lokal di port `8080` pada jaringan Wi-Fi kafe.
-   - Atur **Logo Kafe (upload gambar)**, **Nama Kafe**, **Alamat**, dan **Footer Nota** di tab **Logo & Nama Kafe**.
-   - Kelola daftar menu kategori **Kopi**, **Non-Kopi**, **Makanan**, dan **Snack** di tab **Kelola Menu Kafe**.
-2. **Cetak / Tampilkan QR Meja**:
-   - Buka tab **QR Meja & Web Lokal**, masukkan IP Wi-Fi HP Kasir (contoh: `192.168.1.10`), lalu simpan.
-   - Kartu QR untuk tiap meja (`Meja 01`, `Meja 02`, dst.) otomatis dibuat dengan URL lokal `http://192.168.1.10:8080/meja/1?meja=Meja%2001`.
-3. **Pelanggan Scan QR di Meja**:
-   - Pelanggan terhubung ke Wi-Fi kafe, scan QR di meja menggunakan kamera HP.
-   - Browser langsung membuka halaman menu kafe sesuai logo, nama kafe, dan nomor meja yang discan.
-   - Pelanggan memilih menu (bisa tambah catatan seperti *Less Sugar / Extra Ice*), lalu klik **Kirim Pesanan ke Kasir Sekarang**.
-4. **Admin Antar & Serahkan Nota**:
-   - Pesanan langsung muncul di tab **Pesanan Meja** pada HP Kasir/Admin.
-   - Admin tinggal menyiapkan pesanan, klik **Antar & Serahkan Nota** untuk mengubah status menjadi *Sedang Diantar* sekaligus menampilkan/mencetak nota pesanan.
+## Isi Paket ZIP
+- `index.html` — Web Self-Order Pelanggan (semua tombol kategori, pencarian, pilih meja, `+ Pilih`, stepper `− / +`, catatan per menu, cek koneksi server IP, status pesanan, dan kirim ulang otomatis sudah aktif penuh).
+- `kasir.html` — Tampilan Kasir / Owner yang otomatis menerima pesanan dari endpoint `/api/orders` & sinkronisasi lokal.
+- `server_lan.py` — Server HTTP ringan port `8080` dengan dukungan CORS penuh (`0.0.0.0:8080`) untuk dijalankan di Termux / PC.

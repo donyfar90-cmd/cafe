@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kafe Nusantara - Kasir & Owner LAN :8080</title>
+  <style>
+    :root {
+      --bg: #f6efe9;
+      --card: #ffffff;
+      --primary: #5c3422;
+      --accent: #e67e22;
+      --text: #2d1e17;
+      --muted: #7a665c;
+      --border: #e5d8ce;
+      --green: #1e8e3e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    .topbar {
+      display: flex; align-items: center; gap: 12px;
+      margin-bottom: 12px;
+    }
+    .logo {
+      width: 48px; height: 48px; border-radius: 14px;
+      background: var(--primary); color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 24px;
+    }
+    .title { font-size: 20px; font-weight: 800; margin: 0; }
+    .sub { font-size: 12px; color: var(--muted); }
+    .status-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: #e6f4ea; color: #137333;
+      padding: 6px 12px; border-radius: 999px;
+      font-size: 12px; font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .btn {
+      border: 1px solid var(--border);
+      background: #fff; color: var(--text);
+      padding: 10px 14px; border-radius: 12px;
+      font-weight: 700; font-size: 13px; cursor: pointer;
+    }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .stats {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+      margin-bottom: 14px;
+    }
+    .stat-card {
+      background: #fff; border: 1px solid var(--border);
+      border-radius: 16px; padding: 14px;
+    }
+    .stat-label { font-size: 12px; color: var(--muted); }
+    .stat-val { font-size: 24px; font-weight: 800; margin-top: 6px; }
+    .panel {
+      background: #fff; border: 1px solid var(--border);
+      border-radius: 18px; padding: 16px;
+    }
+    .order-box {
+      border: 1px solid var(--border);
+      border-radius: 14px; padding: 12px;
+      margin-top: 10px; background: #fcf9f7;
+    }
+    .btn-deliver {
+      margin-top: 8px; width: 100%;
+      background: var(--green); color: #fff;
+      border: none; padding: 10px; border-radius: 10px;
+      font-weight: 800; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="logo">☕</div>
+    <div>
+      <h1 class="title">Kafe Nusantara</h1>
+      <div class="sub">Sistem Kasir Kafe, QR Meja Web Lokal & Nota</div>
+    </div>
+  </div>
+
+  <div class="status-chip">🟢 Owner + Kasir + Web Lokal :8080</div>
+
+  <div class="btn-row">
+    <button type="button" class="btn" id="btnManualSync">🔄 Cek Pesanan Meja</button>
+    <button type="button" class="btn" id="btnShowQrLink">🔗 Link QR Meja LAN</button>
+  </div>
+
+  <div class="stats">
+    <div class="stat-card">
+      <div class="stat-label">Pesanan Masuk / Aktif</div>
+      <div class="stat-val" id="statActive">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Omzet Hari Ini</div>
+      <div class="stat-val" id="statRevenue">Rp 0</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h3 style="margin:0 0 6px;">Pesanan Pelanggan (Scan QR Meja)</h3>
+    <p style="margin:0 0 10px; font-size:12.5px; color:var(--muted);">
+      Pesanan dari web lokal otomatis masuk ke sini. Klik <b>Antar & Cetak Nota</b> untuk menyelesaikan pesanan.
+    </p>
+    <label style="font-size:13px; font-weight:700; display:flex; align-items:center; gap:6px;">
+      <input type="checkbox" id="chkAutoPoll" checked /> Auto-Cek 4 dtk
+    </label>
+    <div id="ordersContainer"></div>
+  </div>
+
+<script>
+(function() {
+  const bc = ('BroadcastChannel' in window) ? new BroadcastChannel('kafe_nusantara_lan') : null;
+  let orders = JSON.parse(localStorage.getItem('kn_shared_orders') || '[]');
+  let revenue = Number(localStorage.getItem('kn_revenue') || '0');
+
+  function formatRp(n) { return 'Rp ' + (Number(n)||0).toLocaleString('id-ID'); }
+
+  function render() {
+    const active = orders.filter(o => o.status !== 'Selesai');
+    document.getElementById('statActive').textContent = active.length;
+    document.getElementById('statRevenue').textContent = formatRp(revenue);
+
+    const box = document.getElementById('ordersContainer');
+    if (active.length === 0) {
+      box.innerHTML = '<div style="padding:18px; text-align:center; color:var(--muted); font-size:13px;">Belum ada pesanan meja masuk.</div>';
+      return;
+    }
+    box.innerHTML = active.map(o => `
+      <div class="order-box">
+        <div style="display:flex; justify-content:space-between; font-weight:800;">
+          <span>${o.table} (${o.customer || 'Pelanggan'})</span>
+          <span>${o.createdAt || ''}</span>
+        </div>
+        <div style="font-size:13px; margin:6px 0;">
+          ${o.items.map(i => `<div>• ${i.qty}x ${i.name} ${i.note ? '<i>('+i.note+')</i>' : ''}</div>`).join('')}
+        </div>
+        <div style="font-weight:800; color:var(--primary);">Total: ${formatRp(o.total)}</div>
+        <button type="button" class="btn-deliver" data-done="${o.id}">🧾 Antar & Cetak Nota</button>
+      </div>
+    `).join('');
+  }
+
+  async function pullOrders() {
+    // 1. Cek localStorage bersama
+    const localShared = JSON.parse(localStorage.getItem('kn_shared_orders') || '[]');
+    localShared.forEach(lo => {
+      if (!orders.some(o => o.id === lo.id)) orders.unshift(lo);
+    });
+
+    // 2. Cek API server lokal :8080 jika berjalan
+    try {
+      const origin = window.location.protocol === 'http:' ? window.location.origin : 'http://127.0.0.1:8080';
+      const res = await fetch(`${origin}/api/orders`);
+      if (res.ok) {
+        const remote = await res.json();
+        if (Array.isArray(remote)) {
+          remote.forEach(ro => {
+            if (!orders.some(o => o.id === ro.id)) orders.unshift(ro);
+          });
+        }
+      }
+    } catch (e) {}
+
+    localStorage.setItem('kn_shared_orders', JSON.stringify(orders));
+    render();
+  }
+
+  document.getElementById('ordersContainer').addEventListener('click', e => {
+    const id = e.target.getAttribute('data-done');
+    if (!id) return;
+    const ord = orders.find(o => o.id === id);
+    if (ord) {
+      ord.status = 'Selesai';
+      revenue += Number(ord.total || 0);
+      localStorage.setItem('kn_revenue', String(revenue));
+      localStorage.setItem('kn_shared_orders', JSON.stringify(orders));
+      render();
+      alert(`Nota ${ord.table} (${formatRp(ord.total)}) selesai dicetak!`);
+    }
+  });
+
+  document.getElementById('btnManualSync').addEventListener('click', pullOrders);
+  document.getElementById('btnShowQrLink').addEventListener('click', () => {
+    const ip = prompt('Masukkan IP Wi-Fi HP Kasir (contoh: 192.168.1.10):', '192.168.1.10');
+    if (ip) {
+      alert(`Gunakan URL ini di QR Meja 01 agar sinkron LAN 100%:\nhttp://${ip}:8080/index.html?meja=01&server=http://${ip}:8080`);
+    }
+  });
+
+  if (bc) {
+    bc.onmessage = (ev) => {
+      if (ev.data && ev.data.type === 'NEW_ORDER') {
+        pullOrders();
+      }
+    };
+  }
+  window.addEventListener('storage', (e) => {
+    if (e.key === 'kn_shared_orders') pullOrders();
+  });
+
+  setInterval(() => {
+    if (document.getElementById('chkAutoPoll').checked) pullOrders();
+  }, 4000);
+
+  pullOrders();
+})();
+</script>
+</body>
+</html>
