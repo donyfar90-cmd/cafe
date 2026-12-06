@@ -33,13 +33,13 @@ jobs:
             exit 1
           fi
           if [ ! -f "site/index.html" ]; then
-            echo "Warning: index.html tidak ditemukan di dalam www_customer."
+            echo "Error: index.html tidak ditemukan di dalam www_customer."
+            exit 1
           fi
+          touch site/.nojekyll
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
-        with:
-          enablement: true
 
       - name: Upload website files
         uses: actions/upload-pages-artifact@v4
