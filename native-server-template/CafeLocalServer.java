@@ -31,25 +31,43 @@ public class CafeLocalServer extends NanoHTTPD {
         Response res = newFixedLengthResponse(status, "application/json; charset=utf-8", String.valueOf(value));
         res.addHeader("Access-Control-Allow-Origin", "*");
         res.addHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-        res.addHeader("Access-Control-Allow-Headers", "Content-Type");
+        res.addHeader("Access-Control-Allow-Headers", "Content-Type, Accept");
+        res.addHeader("Access-Control-Allow-Private-Network", "true");
         res.addHeader("Cache-Control", "no-store");
         return res;
     }
 
     private String lanIp() {
+        // Ambil IPv4 privat dari interface Wi-Fi/hotspot, bukan IP data seluler/VPN.
         try {
             java.util.List<NetworkInterface> interfaces = Collections.list(NetworkInterface.getNetworkInterfaces());
-            // Utamakan antarmuka Wi-Fi / hotspot agar QR tidak menunjuk ke IP seluler.
-            java.util.Collections.sort(interfaces, (a, b) -> Boolean.compare(isWifiInterface(b), isWifiInterface(a)));
+            java.util.Collections.sort(interfaces, (a, b) -> Integer.compare(interfacePriority(a), interfacePriority(b)));
             for (NetworkInterface ni : interfaces) {
                 if (!ni.isUp() || ni.isLoopback()) continue;
+                String name = ni.getName().toLowerCase(java.util.Locale.ROOT);
+                // Hindari interface seluler, VPN, dan virtual yang bukan jalur Wi-Fi pelanggan.
+                if (name.startsWith("rmnet") || name.startsWith("ccmni") || name.startsWith("pdp") || name.startsWith("tun") || name.startsWith("ppp")) continue;
                 for (Inet4Address address : Collections.list(ni.getInetAddresses())) {
                     String ip = address.getHostAddress();
-                    if (!address.isLoopbackAddress() && !ip.startsWith("169.254.")) return ip;
+                    if (address.isLoopbackAddress() || ip.startsWith("169.254.")) continue;
+                    if (isPrivateIpv4(ip)) return ip;
                 }
             }
         } catch (Exception ignored) {}
         return "127.0.0.1";
+    }
+
+    private int interfacePriority(NetworkInterface ni) {
+        String name = ni.getName().toLowerCase(java.util.Locale.ROOT);
+        if (name.startsWith("wlan") || name.contains("wifi")) return 0;
+        if (name.startsWith("ap") || name.contains("softap") || name.contains("wlan")) return 1;
+        if (name.startsWith("eth")) return 2;
+        return 10;
+    }
+
+    private boolean isPrivateIpv4(String ip) {
+        return ip.startsWith("10.") || ip.startsWith("192.168.") ||
+            ip.matches("172\\.(1[6-9]|2[0-9]|3[0-1])\\.[0-9]{1,3}\\.[0-9]{1,3}");
     }
 
     private boolean isWifiInterface(NetworkInterface ni) {
