@@ -510,8 +510,13 @@
     <p style="font-size:12px; color:var(--muted); line-height:1.45;">
       Gunakan link di bawah ini untuk QR Meja Pelanggan agar status <b>Kasir Online (Wi-Fi)</b> aktif dan pesanan langsung masuk:
     </p>
-    <div style="background:#f6efe9; padding:10px; border-radius:10px; font-size:12px; word-break:break-all; font-family:monospace; margin-bottom:10px;" id="qrUrlPreview"></div>
-    <button type="button" class="btn-primary" id="btnSaveIpAndCopy">Simpan IP & Salin Link Customer</button>
+    <div style="margin:10px 0;">
+      <label for="qrTableCount">Jumlah meja yang dibuatkan QR</label>
+      <input id="qrTableCount" type="number" min="1" max="50" value="8" />
+    </div>
+    <div id="qrUrlPreview" style="background:#f6efe9; padding:10px; border-radius:10px; font-size:12px; word-break:break-all; font-family:monospace; margin-bottom:10px;"></div>
+    <div id="qrCodesGrid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0;"></div>
+    <button type="button" class="btn-primary" id="btnSaveIpAndCopy">Simpan IP & Salin Link Meja 01</button>
   </div>
 </div>
 
@@ -554,7 +559,7 @@
     emoji: '☕',
     logoData: ''
   };
-  let lanHost = localStorage.getItem('kn_lan_host') || (window.location.host || '192.168.1.10:8080');
+  let lanHost = localStorage.getItem('kn_lan_host') || '127.0.0.1:8080';
   let posCart = [];
   let lastReceiptText = '';
   let connectedCustomers = new Set();
@@ -574,11 +579,36 @@
   }
 
   function getServerBaseUrl() {
-    if (window.location.protocol === 'http:' && window.location.host) {
-      return window.location.origin;
+    const host = window.location.hostname || '';
+    if (window.location.protocol === 'http:' && window.location.host && host !== 'localhost' && host !== '127.0.0.1') return window.location.origin;
+    return 'http://127.0.0.1:8080';
+  }
+
+  function cleanLanHost(value) {
+    let host = String(value || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+    if (host && !host.includes(':')) host += ':8080';
+    return host;
+  }
+
+  function renderTableQrCards() {
+    const host = cleanLanHost(document.getElementById('inputLanIp').value || lanHost);
+    const count = Math.max(1, Math.min(50, Number(document.getElementById('qrTableCount').value || 8)));
+    const grid = document.getElementById('qrCodesGrid');
+    if (!grid) return;
+    const cards = [];
+    for (let i = 1; i <= count; i++) {
+      const table = String(i).padStart(2, '0');
+      const url = `http://${host}/customer.html?meja=Meja%20${table}`;
+      const qr = `${getServerBaseUrl()}/api/qr?text=${encodeURIComponent(url)}`;
+      cards.push(`<div style="background:#fff;border:1px solid #eadbd0;border-radius:12px;padding:9px;text-align:center;min-width:0;"><b>Meja ${table}</b><br><img src="${qr}" alt="QR Meja ${table}" style="width:100%;max-width:150px;height:auto;margin:6px auto;display:block"/><div style="font-size:10px;word-break:break-all;color:#6b5549">${url}</div><button type="button" class="btn-outline" data-copy-table-url="${url}" style="margin-top:6px;width:100%">Salin Link</button></div>`);
     }
-    const clean = lanHost.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
-    return 'http://' + clean;
+    grid.innerHTML = cards.join('');
+    grid.querySelectorAll('[data-copy-table-url]').forEach(btn => btn.addEventListener('click', () => {
+      const value = btn.getAttribute('data-copy-table-url');
+      if (navigator.clipboard) navigator.clipboard.writeText(value).catch(() => {});
+      showToast('Link QR meja disalin');
+    }));
+    document.getElementById('qrUrlPreview').textContent = `Alamat server: http://${host} — pastikan HP customer tersambung ke Wi-Fi yang sama.`;
   }
 
   // Apply Brand
@@ -686,8 +716,7 @@
     }
     lines.push('--------------------------------');
     lines.push('Terima kasih atas kunjungan Anda!');
-    return lines.join('
-');
+    return lines.join('\n');
   }
 
   function openReceiptModal(text) {
@@ -964,10 +993,7 @@
   }
 
   // IP & Customer Link Modal
-  function updateQrPreview() {
-    const ipVal = document.getElementById('inputLanIp').value.trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
-    document.getElementById('qrUrlPreview').textContent = `http://${ipVal}/customer.html?meja=01&server=http://${ipVal}`;
-  }
+  function updateQrPreview() { renderTableQrCards(); }
 
   document.getElementById('btnOpenIpModal').addEventListener('click', () => {
     document.getElementById('inputLanIp').value = lanHost;
@@ -975,16 +1001,17 @@
     document.getElementById('modalIpQr').classList.add('open');
   });
   document.getElementById('inputLanIp').addEventListener('input', updateQrPreview);
+  document.getElementById('qrTableCount').addEventListener('input', updateQrPreview);
   document.getElementById('btnCloseIpModal').addEventListener('click', () => {
     document.getElementById('modalIpQr').classList.remove('open');
   });
   document.getElementById('btnSaveIpAndCopy').addEventListener('click', () => {
-    const val = document.getElementById('inputLanIp').value.trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+    const val = cleanLanHost(document.getElementById('inputLanIp').value);
     if (!val) return;
     lanHost = val;
     localStorage.setItem('kn_lan_host', lanHost);
     renderBrand();
-    const link = `http://${lanHost}/customer.html?meja=01&server=http://${lanHost}`;
+    const link = `http://${lanHost}/customer.html?meja=01`;
     if (navigator.clipboard) navigator.clipboard.writeText(link).catch(() => {});
     document.getElementById('modalIpQr').classList.remove('open');
     showToast('✅ IP disimpan & Link QR Customer disalin!');
@@ -1025,12 +1052,30 @@
     if (e.key === 'kn_shared_orders') syncFromNetwork(false);
   });
 
+  // Deteksi IP Wi-Fi tablet dari server lokal; tidak perlu mengetik IP manual.
+  async function detectLocalServerAddress() {
+    try {
+      const response = await fetch('http://127.0.0.1:8080/api/network', { cache: 'no-store' });
+      if (response.ok) {
+        const data = await response.json();
+        if (data.ip && data.ip !== '127.0.0.1') {
+          lanHost = `${data.ip}:${data.port || 8080}`;
+          localStorage.setItem('kn_lan_host', lanHost);
+        }
+      }
+    } catch (e) {}
+    renderBrand();
+    // Kirim menu, branding, dan pesanan awal ke server agar Customer langsung mendapat menu Owner.
+    await saveAndPushState();
+    await syncFromNetwork(false);
+  }
+
   // Init
   renderBrand();
+  detectLocalServerAddress();
   renderManageMenu();
   renderPos();
   renderOrdersAndStats();
-  syncFromNetwork(false);
   setInterval(() => {
     if (document.getElementById('chkAutoSync').checked) syncFromNetwork(false);
   }, 4000);

@@ -1,6 +1,21 @@
-# Paket Perbaikan Owner + Kasir + Customer Sinkron LAN (:8080)
+# KasirKu Cafe — Server Wi-Fi Lokal
 
-## Cara Pasang ke Repository `donyfar90-cmd/cafe`
-1. `owner_kasir.html` -> Salin/replace ke `www_owner/index.html` dan `kasir.html` (sehingga semua tombol **Pesanan Meja**, **Kasir Langsung**, **Kelola Menu Kafe**, **Logo & Nama Kafe**, **Riwayat & Omzet**, serta indikator **Status Online & Customer Terhubung** berfungsi penuh).
-2. `customer.html` -> Salin/replace ke `www_customer/index.html` dan `customer.html`.
-3. `server_lan.py` -> Replace `server_lan.py` di root repository.
+Versi ini menyiapkan APK Owner sebagai server web lokal pada port **8080**. Tablet Owner menyajikan website Customer langsung dari APK; Customer tidak perlu memasang APK terpisah.
+
+## Cara kerja
+1. Pasang dan buka APK Owner pada tablet. Biarkan aplikasi tetap terbuka selama kafe menerima pesanan.
+2. Sambungkan tablet Owner ke router Wi-Fi atau aktifkan hotspot tablet.
+3. Sambungkan semua HP Customer ke jaringan Wi-Fi yang sama. Pastikan fitur **AP/client isolation** pada router tidak memblokir komunikasi antarperangkat.
+4. Di APK Owner buka **Atur IP & Link QR Customer**. IP Wi-Fi tablet dideteksi otomatis bila Android melaporkan antarmuka Wi-Fi.
+5. Tampilkan/cetak QR masing-masing meja. Customer scan QR untuk membuka `http://IP-TABLET:8080/customer.html?meja=Meja%2001`.
+6. Menu dan pesanan berjalan melalui jaringan lokal. Server menyimpan menu dan pesanan pada SharedPreferences tablet.
+
+## Build APK Owner
+Workflow GitHub Actions **Build KasirKu Cafe POS, Kasir & Web Server APK** membangun APK Owner. Jalankan workflow `build-owner-apk.yml` melalui tab Actions atau push perubahan pada branch `main`. Artefak hasil build bernama `KasirKu-Cafe-Admin-APK`.
+
+## Catatan jaringan
+- HP Customer dan tablet Owner harus berada di subnet/Wi-Fi yang sama. QR Code hanya membuka halaman; QR tidak menyambungkan HP ke Wi-Fi secara otomatis.
+- Komunikasi menu/pesanan lokal tidak membutuhkan internet. Internet hanya diperlukan untuk fitur eksternal seperti WhatsApp.
+- Jika IP terdeteksi salah, isi IP tablet secara manual di pengaturan QR. Gunakan alamat IPv4 Wi-Fi tablet dan port `8080`.
+- Hindari Wi-Fi tamu atau router dengan client isolation.
+- Server lokal aktif selama proses APK Owner berjalan; jangan paksa berhenti aplikasi.
