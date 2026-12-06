@@ -1,84 +1,39 @@
-<script>
-(function() {
-  const __knParams = new URLSearchParams(window.location.search);
-  const __knUrlMeja = __knParams.get('meja');
-  const __knUrlServer = __knParams.get('server');
-
-  function __knNotify(msg) {
-    if (typeof showToast === 'function') {
-      showToast(msg);
-      return;
-    }
-    const toastEl = document.getElementById('toast');
-    if (toastEl) {
-      toastEl.textContent = msg;
-      toastEl.style.display = 'block';
-      clearTimeout(window.__knToastTimer);
-      window.__knToastTimer = setTimeout(() => {
-        toastEl.style.display = 'none';
-      }, 2600);
-    }
-  }
+  const params = new URLSearchParams(window.location.search);
+  const urlMeja = params.get('meja');
+  const urlServer = params.get('server');
 
   let serverUrl = (window.location.protocol === 'http:' && window.location.host && !window.location.hostname.endsWith('.github.io'))
     ? window.location.origin
-    : (__knUrlServer || localStorage.getItem('kn_server_url') || '');
+    : (urlServer || localStorage.getItem('kn_server_url') || 'http://192.168.1.10:8080');
 
   if (window.location.protocol === 'http:' && window.location.host && !window.location.hostname.endsWith('.github.io')) {
     localStorage.setItem('kn_server_url', serverUrl);
     localStorage.setItem('kn_lan_host', window.location.host);
   }
-  if (__knUrlServer) {
-    const cleanParamServer = /^https?:\/\//i.test(__knUrlServer)
-      ? __knUrlServer.replace(/\/+$/, '')
-      : 'http://' + __knUrlServer.replace(/\/+$/, '');
-    serverUrl = cleanParamServer;
-    localStorage.setItem('kn_server_url', cleanParamServer);
-    localStorage.setItem('kn_server_ip', cleanParamServer.replace(/^https?:\/\//i, ''));
-    localStorage.setItem('kn_lan_host', cleanParamServer.replace(/^https?:\/\//i, ''));
-  }
+  if (urlServer) localStorage.setItem('kn_server_url', urlServer);
 
-  if (__knUrlMeja) {
-    const tableLabel = 'Meja ' + String(__knUrlMeja).replace(/^meja\s*/i, '').padStart(2, '0');
-    if (typeof setTable === 'function') {
-      setTable(tableLabel);
-    } else {
-      localStorage.setItem('kn_table', tableLabel);
-      const badgeEl = document.getElementById('badgeTableText');
-      const inputEl = document.getElementById('inputTableNo');
-      if (badgeEl) badgeEl.textContent = tableLabel;
-      if (inputEl) inputEl.value = tableLabel;
-    }
-  }
-
-  window.getActiveServerBase = function() {
+  function getActiveServerBase() {
     if (window.location.protocol === 'http:' && window.location.host && !window.location.hostname.endsWith('.github.io')) {
       return window.location.origin;
     }
-    const raw = serverUrl || localStorage.getItem('kn_server_url') || localStorage.getItem('kn_lan_host') || '';
-    if (!raw) return '';
-    return (/^https?:\/\//i.test(raw) ? raw : 'http://' + raw).replace(/\/+$/, '');
-  };
+    return String(serverUrl || 'http://192.168.1.10:8080').replace(/\/+$/, '');
+  }
 
-  window.syncIpFromOwner = async function() {
+  async function syncIpFromOwner() {
     const candidates = [];
-    const activeBase = window.getActiveServerBase();
+    const activeBase = getActiveServerBase();
     if (activeBase) candidates.push(activeBase);
-
     const savedIp = localStorage.getItem('kn_server_ip') || localStorage.getItem('kn_lan_host');
     if (savedIp) {
-      const normalized = /^https?:\/\//i.test(savedIp)
-        ? savedIp.replace(/\/+$/, '')
-        : 'http://' + savedIp.replace(/\/+$/, '');
+      const normalized = /^https?:\/\//i.test(savedIp) ? savedIp.replace(/\/+$/, '') : 'http://' + savedIp.replace(/\/+$/, '');
       if (!candidates.includes(normalized)) candidates.push(normalized);
     }
+    if (!candidates.includes('http://127.0.0.1:8080')) candidates.push('http://127.0.0.1:8080');
+    if (!candidates.includes('http://192.168.1.10:8080')) candidates.push('http://192.168.1.10:8080');
 
     for (const base of candidates) {
       try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 2500);
-        const res = await fetch(`${base}/api/network`, { cache: 'no-store', signal: controller.signal });
-        clearTimeout(timer);
+        const res = await fetch(`${base}/api/network`, { cache: 'no-store' });
         if (res.ok) {
           const data = await res.json();
           const ownerHost = (data.ip && data.ip !== '127.0.0.1')
@@ -88,92 +43,27 @@
           localStorage.setItem('kn_server_url', serverUrl);
           localStorage.setItem('kn_server_ip', ownerHost);
           localStorage.setItem('kn_lan_host', ownerHost);
-          await window.heartbeatAndSync();
-          await window.syncMenuAndOrdersFromOwner();
-          __knNotify('IP Kasir tersinkron: ' + ownerHost);
+          await heartbeatAndSync();
+          showToast('IP Kasir tersinkron: ' + ownerHost);
           return ownerHost;
         }
       } catch (e) {}
     }
+    showToast('IP Kasir aktif: ' + getActiveServerBase().replace(/^https?:\/\//i, ''));
+    return getActiveServerBase();
+  }
 
-    __knNotify('Server belum ditemukan. Pastikan HP berada di Wi-Fi kafe dan scan ulang QR dari Owner.');
-    return '';
-  };
+  const btnSyncIp = document.getElementById('btnSyncKasirIp');
+  if (btnSyncIp) btnSyncIp.addEventListener('click', syncIpFromOwner);
 
-  window.syncMenuAndOrdersFromOwner = async function() {
-    const base = window.getActiveServerBase();
-    if (!base) return;
-
-    try {
-      const menuRes = await fetch(`${base}/api/menu`, { cache: 'no-store' });
-      if (menuRes.ok) {
-        const stateData = await menuRes.json();
-        if (stateData && stateData.shop) {
-          localStorage.setItem('kn_brand', JSON.stringify(stateData.shop));
-          if (typeof applyBrand === 'function') applyBrand();
-        }
-        if (stateData && Array.isArray(stateData.menus) && stateData.menus.length > 0) {
-          localStorage.setItem('kn_menu_list', JSON.stringify(stateData.menus));
-          if (typeof renderMenu === 'function') renderMenu();
-        }
-      }
-    } catch (e) {}
-
-    try {
-      const myOrders = JSON.parse(localStorage.getItem('kn_my_orders') || '[]');
-      let hasUnsynced = false;
-      for (const ord of myOrders) {
-        if (!ord.synced) {
-          await window.kirimPesananKeOwner(ord);
-          if (ord.synced) hasUnsynced = true;
-        }
-      }
-      if (hasUnsynced) {
-        localStorage.setItem('kn_my_orders', JSON.stringify(myOrders));
-      }
-
-      const ordersRes = await fetch(`${base}/api/orders`, { cache: 'no-store' });
-      if (ordersRes.ok) {
-        const serverOrders = await ordersRes.json();
-        if (Array.isArray(serverOrders) && myOrders.length > 0) {
-          let changed = false;
-          for (const localOrd of myOrders) {
-            const match = serverOrders.find(so => so.id === localOrd.id);
-            if (match) {
-              if (!localOrd.synced || localOrd.status !== match.status) {
-                localOrd.synced = true;
-                localOrd.status = match.status || localOrd.status;
-                changed = true;
-              }
-            }
-          }
-          if (changed) {
-            localStorage.setItem('kn_my_orders', JSON.stringify(myOrders));
-            if (typeof renderOrderStatus === 'function') renderOrderStatus();
-          }
-        }
-      }
-    } catch (e) {}
-  };
-
-  window.heartbeatAndSync = async function() {
-    const mejaInput = document.getElementById('inputTableNo');
-    const meja = (mejaInput && mejaInput.value.trim()) || localStorage.getItem('kn_table') || 'Meja 01';
-    if (typeof bc !== 'undefined' && bc) {
-      bc.postMessage({ type: 'CUSTOMER_HEARTBEAT', table: meja });
-    }
+  async function heartbeatAndSync() {
+    const meja = document.getElementById('inputTableNo').value.trim() || 'Meja 01';
+    if (bc) bc.postMessage({ type: 'CUSTOMER_HEARTBEAT', table: meja });
 
     const btn = document.getElementById('btnCheckConn');
     const lbl = document.getElementById('connLabel');
     const desc = document.getElementById('connBannerDesc');
-    const clean = window.getActiveServerBase();
-
-    if (!clean) {
-      if (btn) btn.className = 'pill pill-conn offline';
-      if (lbl) lbl.textContent = 'Server belum ditemukan';
-      if (desc) desc.textContent = 'Scan ulang QR meja dari aplikasi Owner setelah tersambung ke Wi-Fi kafe.';
-      return false;
-    }
+    const clean = getActiveServerBase();
 
     try {
       const controller = new AbortController();
@@ -201,11 +91,10 @@
     if (lbl) lbl.textContent = 'Atur IP Kasir';
     if (desc) desc.textContent = `Belum terhubung ke ${clean}. Klik tombol di atas untuk cek IP Kasir.`;
     return false;
-  };
+  }
 
-  window.kirimPesananKeOwner = async function(order) {
-    const base = window.getActiveServerBase();
-    if (!base || !order) return order;
+  async function kirimPesananKeOwner(order) {
+    const base = getActiveServerBase();
     try {
       let res = await fetch(`${base}/api/order`, {
         method: 'POST',
@@ -224,18 +113,4 @@
       }
     } catch (e) {}
     return order;
-  };
-
-  const btnSyncIp = document.getElementById('btnSyncKasirIp');
-  if (btnSyncIp) {
-    btnSyncIp.addEventListener('click', window.syncIpFromOwner);
   }
-
-  window.heartbeatAndSync();
-  window.syncMenuAndOrdersFromOwner();
-  setInterval(() => {
-    window.heartbeatAndSync();
-    window.syncMenuAndOrdersFromOwner();
-  }, 4000);
-})();
-</script>
