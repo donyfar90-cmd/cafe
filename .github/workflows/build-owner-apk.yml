@@ -1,4 +1,4 @@
-name: Build KasirKu Cafe Admin APK
+name: Build KasirKu Cafe POS, Kasir & Web Server APK
 
 on:
   workflow_dispatch:
@@ -110,5 +110,5 @@ jobs:
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" kasirku-cafe-admin.apk --clobber
           else
-            gh release create "$TAG_NAME" kasirku-cafe-admin.apk               --title "KasirKu Cafe Admin APK (Latest)"               --notes "APK Kasir & Admin Kafe dengan Server Web Lokal QR Meja (port 8080)."
+            gh release create "$TAG_NAME" kasirku-cafe-admin.apk               --title "KasirKu Cafe POS, Kasir & Web Server APK (Latest)"               --notes "APK Kasir & Admin Kafe dengan Server Web Lokal QR Meja (port 8080)."
           fi
