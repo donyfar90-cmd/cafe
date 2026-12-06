@@ -50,12 +50,34 @@ jobs:
           npx cap sync android
 
           # 1. Inject NanoHTTPD dependency into app/build.gradle
-          if ! grep -q "nanohttpd" android/app/build.gradle; then
-            sed -i '/dependencies {/a \    implementation "org.nanohttpd:nanohttpd:2.3.1"' android/app/build.gradle
-          fi
+          python3 - <<'PYDEPS'
+          from pathlib import Path
+          gradle = Path("android/app/build.gradle")
+          text = gradle.read_text()
+          for dependency in [
+              'implementation "org.nanohttpd:nanohttpd:2.3.1"',
+              'implementation "com.google.zxing:core:3.5.3"'
+          ]:
+              if dependency not in text:
+                  text = text.replace("dependencies {", "dependencies {\n    " + dependency, 1)
+          gradle.write_text(text)
 
-          # 2. Allow cleartext HTTP traffic in AndroidManifest.xml
-          sed -i 's/<application /<application android:usesCleartextTraffic="true" /g' android/app/src/main/AndroidManifest.xml
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          text = manifest.read_text()
+          if "android:usesCleartextTraffic" not in text:
+              text = text.replace("<application ", '<application android:usesCleartextTraffic="true" ', 1)
+          permissions = [
+              "android.permission.INTERNET",
+              "android.permission.ACCESS_NETWORK_STATE",
+              "android.permission.ACCESS_WIFI_STATE",
+          ]
+          for permission in permissions:
+              if permission not in text:
+                  text = text.replace("<application", f'<uses-permission android:name="{permission}" />\n    <application', 1)
+          manifest.write_text(text)
+          PYDEPS
+
+          # 2. Android cleartext and LAN permissions are configured above.
 
           # 3. Copy customer web assets into Android assets/customer_web
           mkdir -p android/app/src/main/assets/customer_web
