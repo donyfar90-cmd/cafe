@@ -1,132 +1,570 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#5c331d">
-  <title>Menu Kafe — Scan & Pesan Langsung</title>
-  <link rel="stylesheet" href="/style.css" onerror="this.href='style.css'">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kafe Nusantara - Self-Order Customer</title>
+  <style>
+    :root {
+      --bg: #f6efe9;
+      --card: #ffffff;
+      --primary: #5c3422;
+      --primary-dark: #3f2114;
+      --accent: #e67e22;
+      --text: #2d1e17;
+      --muted: #7a665c;
+      --border: #e7dad0;
+      --danger: #d93025;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 92px;
+    }
+    button, input { font-family: inherit; }
+    .header {
+      background: linear-gradient(145deg, #6b3d28, #4b2819);
+      color: #fff;
+      padding: 18px 16px 22px;
+      border-bottom-left-radius: 24px;
+      border-bottom-right-radius: 24px;
+    }
+    .brand-row { display: flex; align-items: center; gap: 12px; }
+    .logo-box {
+      width: 48px; height: 48px; border-radius: 14px;
+      background: rgba(255,255,255,0.16);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 24px; overflow: hidden;
+    }
+    .logo-box img { width: 100%; height: 100%; object-fit: cover; }
+    .brand-sub { font-size: 11px; letter-spacing: 0.8px; opacity: 0.85; font-weight: 700; }
+    .brand-title { font-size: 20px; font-weight: 800; margin: 2px 0; }
+    .brand-addr { font-size: 12px; opacity: 0.85; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .pill {
+      border: none; border-radius: 999px;
+      padding: 8px 14px; font-size: 12.5px; font-weight: 700;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .pill-table { background: #e67e22; color: #fff; }
+    .pill-conn { background: #fff; color: var(--text); }
+    .pill-conn.online { background: #e6f4ea; color: #137333; }
+    .pill-conn.offline { background: #fce8e6; color: #c5221f; }
+    .pill-status { background: #fff; color: var(--primary); }
+    .badge-count {
+      background: #e67e22; color: #fff;
+      border-radius: 999px; padding: 1px 7px; font-size: 11px;
+    }
+    .hero-card {
+      margin-top: 14px;
+      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 16px; padding: 14px;
+    }
+    .hero-card h2 { margin: 0 0 6px; font-size: 15px; }
+    .hero-card p { margin: 0; font-size: 12px; opacity: 0.92; }
+    .container { padding: 14px 16px; }
+    .cat-tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; }
+    .cat-btn {
+      flex: 0 0 auto; border: 1px solid var(--border);
+      background: #fff; color: var(--text);
+      padding: 9px 15px; border-radius: 999px;
+      font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .cat-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .search-box { margin-top: 10px; }
+    .search-box input {
+      width: 100%; padding: 12px 14px;
+      border-radius: 14px; border: 1px solid var(--border);
+      background: #fff; font-size: 13.5px;
+    }
+    .menu-grid { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 14px; }
+    .menu-card {
+      background: #fff; border-radius: 18px; padding: 14px;
+      border: 1px solid var(--border); display: flex; gap: 12px; align-items: center;
+    }
+    .menu-icon {
+      width: 60px; height: 60px; border-radius: 16px;
+      background: #f8efe8; display: flex; align-items: center; justify-content: center;
+      font-size: 28px; flex-shrink: 0;
+    }
+    .menu-info { flex: 1; }
+    .menu-name { font-size: 15px; font-weight: 800; margin: 0 0 3px; }
+    .menu-desc { font-size: 12px; color: var(--muted); margin: 0 0 8px; }
+    .menu-bottom { display: flex; align-items: center; justify-content: space-between; }
+    .menu-price { font-size: 14.5px; font-weight: 800; color: var(--primary); }
+    .btn-add {
+      border: none; background: var(--primary); color: #fff;
+      padding: 8px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 700; cursor: pointer;
+    }
+    .qty-stepper {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: #f6efe9; border-radius: 999px; padding: 4px 8px;
+    }
+    .qty-btn {
+      width: 26px; height: 26px; border-radius: 50%; border: none;
+      background: var(--primary); color: #fff; font-weight: 800; cursor: pointer;
+    }
+    .cart-section {
+      margin-top: 18px; background: #fff; border-radius: 18px;
+      padding: 16px; border: 1px solid var(--border);
+    }
+    .cart-item { border-top: 1px solid var(--border); padding: 10px 0; }
+    .note-input {
+      width: 100%; margin-top: 6px; padding: 7px 10px;
+      border-radius: 10px; border: 1px solid var(--border); font-size: 12px;
+    }
+    .form-group { margin-top: 12px; }
+    .form-group label { display: block; font-size: 12.5px; font-weight: 700; margin-bottom: 5px; }
+    .form-group input {
+      width: 100%; padding: 11px 12px; border-radius: 12px;
+      border: 1px solid var(--border); font-size: 13.5px;
+    }
+    .btn-submit {
+      width: 100%; margin-top: 14px; padding: 14px; border: none;
+      border-radius: 14px; background: var(--accent); color: #fff;
+      font-size: 15px; font-weight: 800; cursor: pointer;
+    }
+    .btn-submit:disabled { opacity: 0.5; }
+    .floating-bar {
+      position: fixed; left: 12px; right: 12px; bottom: 12px;
+      background: var(--primary-dark); color: #fff;
+      border-radius: 16px; padding: 12px 16px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 40; cursor: pointer;
+    }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+      display: none; align-items: flex-end; justify-content: center; z-index: 90;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-sheet {
+      width: 100%; max-width: 520px; background: #fff;
+      border-top-left-radius: 22px; border-top-right-radius: 22px;
+      padding: 18px 16px 24px; max-height: 85vh; overflow-y: auto;
+    }
+    .toast {
+      position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+      background: #222; color: #fff; padding: 10px 16px; border-radius: 999px;
+      font-size: 12.5px; font-weight: 600; z-index: 120; display: none;
+    }
+  </style>
 </head>
 <body>
-  <header class="hero-header">
-    <div class="hero-inner">
-      <div class="brand-row">
-        <div class="brand-badge" id="custLogoBox">☕</div>
-        <div>
-          <span class="eyebrow" id="custEyebrow">SELF-ORDER MENU KAFE</span>
-          <h1 id="headerShopTitle">Kafe Nusantara</h1>
-          <small id="headerShopAddress" class="header-sub">Fresh Brew & Cozy Space</small>
-        </div>
-      </div>
-      <div class="header-actions">
-        <span class="table-pill" id="tableBadge">🪑 Meja 01</span>
-        <span class="table-pill" id="connPill">🔄 Cek Koneksi...</span>
-        <button id="openHistoryBtn" class="pill-btn solid" type="button">
-          Status Pesanan <span id="historyCount" class="count-chip">0</span>
-        </button>
-      </div>
+<div id="toast" class="toast"></div>
+
+<header class="header">
+  <div class="brand-row">
+    <div class="logo-box" id="custLogoBox">☕</div>
+    <div>
+      <div class="brand-sub">SELF-ORDER MENU KAFE</div>
+      <div class="brand-title" id="custCafeName">Kafe Nusantara</div>
+      <div class="brand-addr" id="custCafeSub">Jl. Kopi Nikmat No. 12</div>
     </div>
+  </div>
+  <div class="pill-row">
+    <button type="button" class="pill pill-table" id="btnSelectTable">🪑 <span id="badgeTableText">Meja 01</span></button>
+    <button type="button" class="pill pill-conn" id="btnCheckConn">🔄 <span id="connLabel">Cek Koneksi...</span></button>
+    <button type="button" class="pill pill-status" id="btnOrderStatus">Status Pesanan <span class="badge-count" id="orderCountBadge">0</span></button>
+  </div>
+  <div class="hero-card">
+    <h2>Pilih menu favorit Anda langsung dari meja, pesanan otomatis masuk ke kasir!</h2>
+    <p id="connBannerDesc">Menghubungkan ke server lokal kasir Wi-Fi (:8080)...</p>
+  </div>
+</header>
 
-    <div class="hero-banner">
-      <div>
-        <h2>Pilih menu favorit Anda langsung dari meja, pesanan otomatis masuk ke kasir!</h2>
-        <p id="syncStatusText">Terhubung ke server kasir kafe. Pesanan akan segera dibuat & diantar ke meja Anda.</p>
-      </div>
-      <div class="promo-tag">
-        <span>PESAN CEPAT</span>
-        <strong>Scan • Pilih • Diantar</strong>
-      </div>
+<main class="container">
+  <div class="cat-tabs" id="catTabs">
+    <button type="button" class="cat-btn active" data-cat="all">Semua Menu</button>
+    <button type="button" class="cat-btn" data-cat="Kopi">☕ Kopi</button>
+    <button type="button" class="cat-btn" data-cat="Non-Kopi">🍵 Non-Kopi</button>
+    <button type="button" class="cat-btn" data-cat="Makanan">🍛 Makanan</button>
+    <button type="button" class="cat-btn" data-cat="Snack">🥐 Snack</button>
+  </div>
+  <div class="search-box">
+    <input type="text" id="searchInput" placeholder="Cari kopi, latte, makanan, snack..." />
+  </div>
+  <div class="menu-grid" id="menuGrid"></div>
+
+  <section class="cart-section" id="cartSection">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h3 style="margin:0;">🧺 Pesanan Meja Anda</h3>
+      <button type="button" style="border:none; background:transparent; color:var(--danger); font-weight:700;" id="btnEmptyCart">Kosongkan</button>
     </div>
-  </header>
+    <div id="cartItemsList"></div>
+    <div class="form-group">
+      <label for="inputTableNo">Nomor Meja *</label>
+      <input type="text" id="inputTableNo" value="Meja 01" />
+    </div>
+    <div class="form-group">
+      <label for="inputCustomerName">Nama Pemesan (Opsional)</label>
+      <input type="text" id="inputCustomerName" placeholder="Contoh: Budi" />
+    </div>
+    <button type="button" class="btn-submit" id="btnSendOrder">Kirim Pesanan ke Kasir (Rp 0)</button>
+  </section>
+</main>
 
-  <main class="container">
-    <section class="toolbar" aria-label="Filter dan Pencarian Menu">
-      <div class="categories" id="categoryTabs">
-        <button class="cat-btn active" type="button" data-cat="Semua">Semua Menu</button>
-        <button class="cat-btn" type="button" data-cat="Kopi">☕ Kopi</button>
-        <button class="cat-btn" type="button" data-cat="Non-Kopi">🍵 Non-Kopi</button>
-        <button class="cat-btn" type="button" data-cat="Makanan">🍛 Makanan</button>
-        <button class="cat-btn" type="button" data-cat="Snack">🥐 Snack</button>
+<div class="floating-bar" id="floatingCartBar">
+  <div>
+    <div style="font-size:11.5px; opacity:0.85;" id="floatCountText">0 Item</div>
+    <div style="font-size:15px; font-weight:800;" id="floatTotalText">Rp 0</div>
+  </div>
+  <div style="font-weight:800; font-size:13.5px;">Lihat & Kirim →</div>
+</div>
+
+<div class="modal-backdrop" id="modalConn">
+  <div class="modal-sheet">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <h3 style="margin:0;">🌐 Alamat Server Kasir Wi-Fi</h3>
+      <button type="button" class="cat-btn" data-close="modalConn">✕</button>
+    </div>
+    <div class="form-group">
+      <label for="serverUrlInput">IP Kasir (:8080)</label>
+      <input type="text" id="serverUrlInput" placeholder="http://192.168.1.10:8080" />
+    </div>
+    <button type="button" class="btn-submit" id="btnSaveServer">Simpan & Tes Koneksi</button>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modalTable">
+  <div class="modal-sheet">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <h3 style="margin:0;">🪑 Pilih Nomor Meja</h3>
+      <button type="button" class="cat-btn" data-close="modalTable">✕</button>
+    </div>
+    <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px;" id="tableQuickGrid"></div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modalStatus">
+  <div class="modal-sheet">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <h3 style="margin:0;">📋 Status Pesanan Anda</h3>
+      <button type="button" class="cat-btn" data-close="modalStatus">✕</button>
+    </div>
+    <div id="orderStatusList"></div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const FALLBACK_MENU = [
+    { id: 'm1', name: 'Kopi Susu Gula Aren', cat: 'Kopi', price: 20000, icon: '🥤', desc: 'Espresso house blend dengan susu segar & gula aren organik.', available: true },
+    { id: 'm2', name: 'Caffe Latte', cat: 'Kopi', price: 22000, icon: '☕', desc: 'Espresso arabika dengan steamed milk lembut.', available: true },
+    { id: 'm3', name: 'Americano Iced', cat: 'Kopi', price: 18000, icon: '🧊', desc: 'Double shot espresso disajikan dingin dengan air mineral.', available: true },
+    { id: 'm4', name: 'Matcha Latte Creamy', cat: 'Non-Kopi', price: 23000, icon: '🍵', desc: 'Pure Uji Matcha Jepang dengan susu creamy.', available: true },
+    { id: 'm5', name: 'Cokelat Belgia Klasik', cat: 'Non-Kopi', price: 22000, icon: '🍫', desc: 'Dark chocolate premium dengan tekstur rich & lembut.', available: true },
+    { id: 'm6', name: 'Lychee Tea Segar', cat: 'Non-Kopi', price: 17000, icon: '🍹', desc: 'Teh melati dingin dengan buah leci asli.', available: true },
+    { id: 'm7', name: 'Nasi Goreng Nusantara', cat: 'Makanan', price: 28000, icon: '🍛', desc: 'Nasi goreng bumbu rempah khas dengan ayam suwir & telur.', available: true },
+    { id: 'm8', name: 'Rice Bowl Ayam Sambal Matah', cat: 'Makanan', price: 26000, icon: '🍚', desc: 'Ayam crispy dengan sambal matah Bali hangat.', available: true },
+    { id: 'm9', name: 'Croissant Butter', cat: 'Snack', price: 18000, icon: '🥐', desc: 'Croissant renyah berlapis mentega Prancis.', available: true },
+    { id: 'm10', name: 'Kentang Goreng & Sosis', cat: 'Snack', price: 20000, icon: '🍟', desc: 'Kentang goreng renyah disajikan bersama sosis panggang.', available: true }
+  ];
+
+  let menuData = JSON.parse(localStorage.getItem('kn_menu_list') || 'null') || FALLBACK_MENU;
+  let currentCat = 'all';
+  let searchQuery = '';
+  let cart = JSON.parse(localStorage.getItem('kn_cart') || '[]');
+  let myOrders = JSON.parse(localStorage.getItem('kn_my_orders') || '[]');
+
+  const bc = ('BroadcastChannel' in window) ? new BroadcastChannel('kafe_nusantara_lan') : null;
+  const params = new URLSearchParams(window.location.search);
+  const urlMeja = params.get('meja');
+  const urlServer = params.get('server');
+
+  let serverUrl = urlServer || localStorage.getItem('kn_server_url') ||
+    (window.location.protocol === 'http:' && window.location.host ? window.location.origin : 'http://192.168.1.10:8080');
+  if (urlServer) localStorage.setItem('kn_server_url', urlServer);
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.style.display = 'block';
+    clearTimeout(window._t);
+    window._t = setTimeout(() => { el.style.display = 'none'; }, 2600);
+  }
+  function formatRp(n) { return 'Rp ' + (Number(n)||0).toLocaleString('id-ID'); }
+
+  function setTable(t) {
+    document.getElementById('badgeTableText').textContent = t;
+    document.getElementById('inputTableNo').value = t;
+    localStorage.setItem('kn_table', t);
+  }
+  setTable(urlMeja ? ('Meja ' + urlMeja.replace(/^meja\s*/i, '')) : (localStorage.getItem('kn_table') || 'Meja 01'));
+
+  const tableGrid = document.getElementById('tableQuickGrid');
+  for (let i = 1; i <= 12; i++) {
+    const lbl = 'Meja ' + String(i).padStart(2, '0');
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'cat-btn'; b.textContent = lbl;
+    b.onclick = () => { setTable(lbl); document.getElementById('modalTable').classList.remove('open'); };
+    tableGrid.appendChild(b);
+  }
+
+  function applyBrand() {
+    const brand = JSON.parse(localStorage.getItem('kn_brand') || 'null');
+    if (!brand) return;
+    document.getElementById('custCafeName').textContent = brand.name || 'Kafe Nusantara';
+    document.getElementById('custCafeSub').textContent = brand.sub || '';
+    const box = document.getElementById('custLogoBox');
+    if (brand.logoData) box.innerHTML = `<img src="${brand.logoData}" alt="Logo" />`;
+    else box.textContent = brand.emoji || '☕';
+  }
+
+  function renderMenu() {
+    const grid = document.getElementById('menuGrid');
+    const list = menuData.filter(m => m.available !== false &&
+      (currentCat === 'all' || m.cat === currentCat) &&
+      (!searchQuery || m.name.toLowerCase().includes(searchQuery.toLowerCase()))
+    );
+    grid.innerHTML = list.map(item => {
+      const c = cart.find(x => x.id === item.id);
+      const qty = c ? c.qty : 0;
+      return `
+        <div class="menu-card">
+          <div class="menu-icon">${item.icon || '☕'}</div>
+          <div class="menu-info">
+            <h4 class="menu-name">${item.name}</h4>
+            <p class="menu-desc">${item.desc || ''}</p>
+            <div class="menu-bottom">
+              <span class="menu-price">${formatRp(item.price)}</span>
+              ${qty === 0
+                ? `<button type="button" class="btn-add" data-add="${item.id}">+ Pilih</button>`
+                : `<div class="qty-stepper">
+                    <button type="button" class="qty-btn" data-dec="${item.id}">−</button>
+                    <strong>${qty}</strong>
+                    <button type="button" class="qty-btn" data-inc="${item.id}">+</button>
+                  </div>`
+              }
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function saveCart() {
+    localStorage.setItem('kn_cart', JSON.stringify(cart));
+    renderMenu();
+    renderCart();
+  }
+
+  function renderCart() {
+    const totalQty = cart.reduce((s, i) => s + i.qty, 0);
+    const totalPrice = cart.reduce((s, i) => s + i.price * i.qty, 0);
+    document.getElementById('floatCountText').textContent = `${totalQty} Item`;
+    document.getElementById('floatTotalText').textContent = formatRp(totalPrice);
+    const btn = document.getElementById('btnSendOrder');
+    btn.textContent = `Kirim Pesanan ke Kasir (${formatRp(totalPrice)})`;
+    btn.disabled = totalQty === 0;
+
+    const list = document.getElementById('cartItemsList');
+    if (cart.length === 0) {
+      list.innerHTML = '<p style="color:var(--muted); font-size:13px;">Belum ada menu dipilih.</p>';
+      return;
+    }
+    list.innerHTML = cart.map(i => `
+      <div class="cart-item">
+        <div style="display:flex; justify-content:space-between; font-weight:700;">
+          <span>${i.qty}x ${i.name}</span>
+          <span>${formatRp(i.price * i.qty)}</span>
+        </div>
+        <input type="text" class="note-input" data-note="${i.id}" value="${i.note || ''}" placeholder="Catatan (Less Sugar, Extra Ice)..." />
       </div>
-      <input id="searchMenu" class="search-input" type="search" placeholder="Cari kopi, latte, makanan, snack...">
-    </section>
+    `).join('');
+  }
 
-    <section aria-label="Katalog Menu Kafe">
-      <div id="menuGrid" class="menu-grid"></div>
-    </section>
+  document.getElementById('menuGrid').addEventListener('click', e => {
+    const addId = e.target.getAttribute('data-add');
+    const incId = e.target.getAttribute('data-inc');
+    const decId = e.target.getAttribute('data-dec');
+    if (addId) {
+      const m = menuData.find(x => x.id === addId);
+      if (m) {
+        const ex = cart.find(x => x.id === addId);
+        if (ex) ex.qty++; else cart.push({ id: m.id, name: m.name, price: m.price, qty: 1, note: '' });
+        saveCart();
+      }
+    }
+    if (incId) {
+      const ex = cart.find(x => x.id === incId);
+      if (ex) { ex.qty++; saveCart(); }
+    }
+    if (decId) {
+      const idx = cart.findIndex(x => x.id === decId);
+      if (idx !== -1) {
+        cart[idx].qty--;
+        if (cart[idx].qty <= 0) cart.splice(idx, 1);
+        saveCart();
+      }
+    }
+  });
 
-    <section class="order-section" id="orderSection" aria-label="Keranjang Pesanan Meja">
-      <div class="order-card">
-        <div class="section-head">
-          <div>
-            <h3>🧺 Pesanan Meja Anda</h3>
-            <p class="muted">Tambahkan catatan seperti <i>Less Sugar, Extra Ice, Tidak Pedas</i> di tiap menu jika perlu.</p>
-          </div>
-          <button id="clearCartBtn" class="link-danger" type="button">Kosongkan</button>
-        </div>
+  document.getElementById('cartItemsList').addEventListener('input', e => {
+    const nid = e.target.getAttribute('data-note');
+    if (nid) {
+      const ex = cart.find(x => x.id === nid);
+      if (ex) { ex.note = e.target.value; localStorage.setItem('kn_cart', JSON.stringify(cart)); }
+    }
+  });
 
-        <div id="cartList" class="cart-list"></div>
+  document.getElementById('catTabs').addEventListener('click', e => {
+    const btn = e.target.closest('.cat-btn');
+    if (!btn) return;
+    document.querySelectorAll('#catTabs .cat-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentCat = btn.getAttribute('data-cat');
+    renderMenu();
+  });
 
-        <div class="form-grid">
-          <label>
-            Nomor Meja *
-            <input id="tableInput" type="text" placeholder="Meja 01" value="Meja 01">
-          </label>
-          <label>
-            Nama Pemesan *
-            <input id="custName" type="text" placeholder="Contoh: Budi">
-          </label>
-          <label>
-            Rencana Pembayaran
-            <select id="payMethodInput">
-              <option value="Tunai di Meja / Kasir">💵 Tunai saat Diantar / di Kasir</option>
-              <option value="QRIS">📱 Scan QRIS</option>
-              <option value="Transfer">🏦 Transfer</option>
-            </select>
-          </label>
-          <label>
-            Catatan Tambahan Meja
-            <input id="custNote" type="text" placeholder="Contoh: Minta sedotan kertas / tisu ekstra">
-          </label>
-        </div>
+  document.getElementById('searchInput').addEventListener('input', e => {
+    searchQuery = e.target.value;
+    renderMenu();
+  });
 
-        <div class="summary-box">
-          <div class="summary-row">
-            <span>Total Item</span>
-            <strong id="totalQtyText">0 item</strong>
-          </div>
-          <div class="summary-row">
-            <span>Meja Pengantaran</span>
-            <strong id="summaryTableText">Meja 01</strong>
-          </div>
-          <div class="summary-row">
-            <span>Total Tagihan</span>
-            <strong id="subtotalText">Rp 0</strong>
-          </div>
-        </div>
+  document.getElementById('btnEmptyCart').addEventListener('click', () => { cart = []; saveCart(); });
+  document.getElementById('floatingCartBar').addEventListener('click', () => {
+    document.getElementById('cartSection').scrollIntoView({ behavior: 'smooth' });
+  });
 
-        <div class="action-stack">
-          <button id="submitTableOrderBtn" class="btn-primary" type="button">🛎️ Kirim Pesanan ke Kasir Sekarang</button>
-        </div>
+  document.querySelectorAll('[data-close]').forEach(b => {
+    b.addEventListener('click', () => document.getElementById(b.getAttribute('data-close')).classList.remove('open'));
+  });
+  document.getElementById('btnSelectTable').addEventListener('click', () => document.getElementById('modalTable').classList.add('open'));
+  document.getElementById('btnCheckConn').addEventListener('click', () => {
+    document.getElementById('serverUrlInput').value = serverUrl;
+    document.getElementById('modalConn').classList.add('open');
+  });
+  document.getElementById('btnOrderStatus').addEventListener('click', () => {
+    renderOrderStatus();
+    document.getElementById('modalStatus').classList.add('open');
+  });
+
+  async function heartbeatAndSync() {
+    const meja = document.getElementById('inputTableNo').value.trim() || 'Meja 01';
+    if (bc) bc.postMessage({ type: 'CUSTOMER_HEARTBEAT', table: meja });
+
+    const btn = document.getElementById('btnCheckConn');
+    const lbl = document.getElementById('connLabel');
+    const desc = document.getElementById('connBannerDesc');
+    const clean = serverUrl.replace(/\/+$/, '');
+
+    try {
+      const controller = new AbortController();
+      const t = setTimeout(() => controller.abort(), 2500);
+      const res = await fetch(`${clean}/api/heartbeat?table=${encodeURIComponent(meja)}`, { signal: controller.signal });
+      clearTimeout(t);
+      if (res.ok) {
+        const data = await res.json();
+        btn.className = 'pill pill-conn online';
+        lbl.textContent = 'Kasir Online (Wi-Fi)';
+        desc.textContent = `Terhubung ke Kasir (${clean}). Pesanan langsung masuk otomatis.`;
+        if (Array.isArray(data.menuList) && data.menuList.length > 0) {
+          menuData = data.menuList;
+          localStorage.setItem('kn_menu_list', JSON.stringify(menuData));
+          renderMenu();
+        }
+        if (data.brand) {
+          localStorage.setItem('kn_brand', JSON.stringify(data.brand));
+          applyBrand();
+        }
+        return true;
+      }
+    } catch (e) {}
+
+    btn.className = 'pill pill-conn offline';
+    lbl.textContent = 'Atur IP Kasir';
+    desc.textContent = `Belum terhubung ke ${clean}. Klik tombol di atas untuk cek IP Kasir.`;
+    return false;
+  }
+
+  document.getElementById('btnSaveServer').addEventListener('click', async () => {
+    let val = document.getElementById('serverUrlInput').value.trim();
+    if (!val) return;
+    if (!/^https?:\/\//i.test(val)) val = 'http://' + val;
+    serverUrl = val.replace(/\/+$/, '');
+    localStorage.setItem('kn_server_url', serverUrl);
+    await heartbeatAndSync();
+    document.getElementById('modalConn').classList.remove('open');
+  });
+
+  document.getElementById('btnSendOrder').addEventListener('click', async () => {
+    if (cart.length === 0) return;
+    const meja = document.getElementById('inputTableNo').value.trim() || 'Meja 01';
+    const customer = document.getElementById('inputCustomerName').value.trim() || 'Pelanggan';
+    const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
+    const order = {
+      id: 'ORD-' + Date.now(),
+      table: meja,
+      customer,
+      items: JSON.parse(JSON.stringify(cart)),
+      total,
+      status: 'Menunggu',
+      synced: false,
+      createdAt: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+    };
+
+    try {
+      const shared = JSON.parse(localStorage.getItem('kn_shared_orders') || '[]');
+      shared.unshift(order);
+      localStorage.setItem('kn_shared_orders', JSON.stringify(shared));
+      if (bc) bc.postMessage({ type: 'NEW_ORDER', order });
+    } catch (e) {}
+
+    try {
+      const res = await fetch(`${serverUrl.replace(/\/+$/, '')}/api/orders`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(order)
+      });
+      if (res.ok) order.synced = true;
+    } catch (e) {}
+
+    myOrders.unshift(order);
+    localStorage.setItem('kn_my_orders', JSON.stringify(myOrders));
+    cart = [];
+    saveCart();
+    document.getElementById('orderCountBadge').textContent = myOrders.length;
+    showToast(order.synced ? '✅ Pesanan masuk ke Kasir!' : '⚠️ Tersimpan lokal (cek IP Kasir)');
+    renderOrderStatus();
+    document.getElementById('modalStatus').classList.add('open');
+  });
+
+  function renderOrderStatus() {
+    document.getElementById('orderCountBadge').textContent = myOrders.length;
+    const box = document.getElementById('orderStatusList');
+    if (myOrders.length === 0) {
+      box.innerHTML = '<p style="color:var(--muted);">Belum ada pesanan.</p>';
+      return;
+    }
+    box.innerHTML = myOrders.map(o => `
+      <div style="border:1px solid var(--border); border-radius:12px; padding:10px; margin-bottom:8px;">
+        <strong>${o.table} • ${o.createdAt}</strong> (${o.synced ? '✓ Masuk Kasir' : '⏳ Lokal'})
+        <div style="font-size:12.5px; margin:4px 0;">${o.items.map(i => `${i.qty}x ${i.name}`).join(', ')}</div>
+        <strong>${formatRp(o.total)}</strong>
       </div>
-    </section>
+    `).join('');
+  }
 
-    <section id="historySection" class="history-card hidden" aria-label="Status Pesanan Meja">
-      <div class="section-head">
-        <div>
-          <h3>📋 Status Pesanan Anda</h3>
-          <p class="muted">Pantau apakah pesanan sedang dibuat, sedang diantar ke meja, atau sudah selesai.</p>
-        </div>
-        <div style="display:flex;gap:6px;">
-          <button id="refreshStatusBtn" class="pill-btn ghost-dark" type="button">🔄 Segarkan</button>
-          <button id="closeHistoryBtn" class="pill-btn ghost-dark" type="button">Tutup</button>
-        </div>
-      </div>
-      <div id="historyList" class="history-list"></div>
-    </section>
-  </main>
+  if (bc) {
+    bc.onmessage = (ev) => {
+      if (ev.data && ev.data.type === 'KASIR_STATE_SYNC') {
+        if (ev.data.menuList) { menuData = ev.data.menuList; localStorage.setItem('kn_menu_list', JSON.stringify(menuData)); renderMenu(); }
+        if (ev.data.brand) { localStorage.setItem('kn_brand', JSON.stringify(ev.data.brand)); applyBrand(); }
+      }
+    };
+  }
 
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="/app.js" onerror="this.src='app.js'"></script>
+  applyBrand();
+  renderMenu();
+  renderCart();
+  document.getElementById('orderCountBadge').textContent = myOrders.length;
+  heartbeatAndSync();
+  setInterval(heartbeatAndSync, 4000);
+})();
+</script>
 </body>
 </html>

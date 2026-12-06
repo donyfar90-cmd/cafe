@@ -1,85 +1,134 @@
 #!/usr/bin/env python3
 """
-Server Lokal LAN Kafe Nusantara (Port 8080) - Termux / Android / PC
-Menyajikan file web self-order & kasir sekaligus endpoint sinkronisasi /api/ping dan /api/orders
-dengan header CORS lengkap agar bisa diakses dari semua perangkat di Wi-Fi yang sama.
+Server Lokal LAN Kafe Nusantara (:8080)
+Menghubungkan Owner/Kasir (index.html / kasir.html) dan Customer (customer.html)
+secara real-time lewat Wi-Fi lokal dengan CORS penuh.
 """
 import json
 import os
+import socket
+import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
 
 PORT = 8080
-ORDERS_FILE = "orders_lan.json"
+STATE_FILE = "kafe_lan_state.json"
+ACTIVE_CUSTOMERS = {}
 
-def load_orders():
-    if os.path.exists(ORDERS_FILE):
+def get_lan_ip():
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except Exception:
+        return "127.0.0.1"
+
+def load_state():
+    if os.path.exists(STATE_FILE):
         try:
-            with open(ORDERS_FILE, "r", encoding="utf-8") as f:
+            with open(STATE_FILE, "r", encoding="utf-8") as f:
                 return json.load(f)
         except Exception:
-            return []
-    return []
+            pass
+    return {"orders": [], "menuList": [], "brand": None}
 
-def save_orders(orders):
-    with open(ORDERS_FILE, "w", encoding="utf-8") as f:
-        json.dump(orders, f, ensure_ascii=False, indent=2)
+def save_state(state):
+    with open(STATE_FILE, "w", encoding="utf-8") as f:
+        json.dump(state, f, ensure_ascii=False, indent=2)
 
 class KafeLanHandler(SimpleHTTPRequestHandler):
-    def _send_cors_headers(self):
+    def _cors(self):
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
 
+    def _json(self, code, payload):
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self._cors()
+        self.end_headers()
+        self.wfile.write(json.dumps(payload, ensure_ascii=False).encode("utf-8"))
+
     def do_OPTIONS(self):
         self.send_response(200)
-        self._send_cors_headers()
+        self._cors()
         self.end_headers()
 
     def do_GET(self):
-        path = self.path.split("?")[0]
+        parsed = urlparse(self.path)
+        path = parsed.path
+        qs = parse_qs(parsed.query)
+        now = time.time()
+        # Hapus customer heartbeat > 15 detik
+        for k in list(ACTIVE_CUSTOMERS.keys()):
+            if now - ACTIVE_CUSTOMERS[k] > 15:
+                del ACTIVE_CUSTOMERS[k]
+
         if path == "/api/ping":
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self._send_cors_headers()
-            self.end_headers()
-            self.wfile.write(json.dumps({"status": "ok", "service": "Kafe Nusantara LAN :8080"}).encode("utf-8"))
-            return
+            return self._json(200, {"status": "online", "ip": get_lan_ip(), "port": PORT})
+
+        if path == "/api/heartbeat":
+            table = (qs.get("table") or ["Meja"])[0]
+            ACTIVE_CUSTOMERS[table] = now
+            st = load_state()
+            return self._json(200, {
+                "status": "online",
+                "menuList": st.get("menuList", []),
+                "brand": st.get("brand")
+            })
+
+        if path == "/api/status":
+            st = load_state()
+            return self._json(200, {
+                "status": "online",
+                "ip": get_lan_ip(),
+                "activeCustomers": len(ACTIVE_CUSTOMERS),
+                "tables": list(ACTIVE_CUSTOMERS.keys()),
+                "orders": st.get("orders", []),
+                "menuList": st.get("menuList", []),
+                "brand": st.get("brand")
+            })
+
         if path == "/api/orders":
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self._send_cors_headers()
-            self.end_headers()
-            self.wfile.write(json.dumps(load_orders(), ensure_ascii=False).encode("utf-8"))
-            return
+            st = load_state()
+            return self._json(200, st.get("orders", []))
+
         return super().do_GET()
 
     def do_POST(self):
-        path = self.path.split("?")[0]
+        path = urlparse(self.path).path
+        length = int(self.headers.get("Content-Length", 0))
+        raw = self.rfile.read(length).decode("utf-8")
+        try:
+            body = json.loads(raw)
+        except Exception as e:
+            return self._json(400, {"ok": False, "error": str(e)})
+
+        st = load_state()
         if path == "/api/orders":
-            length = int(self.headers.get("Content-Length", 0))
-            raw = self.rfile.read(length).decode("utf-8")
-            try:
-                new_order = json.loads(raw)
-                orders = load_orders()
-                if not any(o.get("id") == new_order.get("id") for o in orders):
-                    orders.insert(0, new_order)
-                    save_orders(orders)
-                self.send_response(200)
-                self.send_header("Content-Type", "application/json")
-                self._send_cors_headers()
-                self.end_headers()
-                self.wfile.write(json.dumps({"ok": True, "id": new_order.get("id")}).encode("utf-8"))
-            except Exception as e:
-                self.send_response(400)
-                self.send_header("Content-Type", "application/json")
-                self._send_cors_headers()
-                self.end_headers()
-                self.wfile.write(json.dumps({"ok": False, "error": str(e)}).encode("utf-8"))
-            return
-        self.send_response(404)
-        self.end_headers()
+            orders = st.get("orders", [])
+            if not any(o.get("id") == body.get("id") for o in orders):
+                orders.insert(0, body)
+                st["orders"] = orders
+                save_state(st)
+            return self._json(200, {"ok": True})
+
+        if path == "/api/sync":
+            if "orders" in body:
+                st["orders"] = body["orders"]
+            if "menuList" in body:
+                st["menuList"] = body["menuList"]
+            if "brand" in body:
+                st["brand"] = body["brand"]
+            save_state(st)
+            return self._json(200, {"ok": True})
+
+        return self._json(404, {"ok": False, "error": "Not found"})
 
 if __name__ == "__main__":
-    server = ThreadingHTTPServer(("0.0.0.0", PORT), KafeLanHandler)
-    print(f"Kafe Nusantara LAN Server aktif di http://0.0.0.0:{PORT}")
-    server.serve_forever()
+    ip = get_lan_ip()
+    print(f"Server Kafe Nusantara aktif di http://{ip}:{PORT}")
+    print(f"Link Customer QR Meja 01: http://{ip}:{PORT}/customer.html?meja=01&server=http://{ip}:{PORT}")
+    ThreadingHTTPServer(("0.0.0.0", PORT), KafeLanHandler).serve_forever()
