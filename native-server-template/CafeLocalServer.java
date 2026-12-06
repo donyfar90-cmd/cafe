@@ -13,6 +13,7 @@ import java.net.NetworkInterface;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -128,6 +129,28 @@ public class CafeLocalServer extends NanoHTTPD {
         return newOrder.optString("id");
     }
 
+    private String extractTableParam(IHTTPSession session) {
+        Map<String, List<String>> decoded = session.getParameters();
+        if (decoded != null) {
+            for (String key : new String[]{"table", "meja"}) {
+                List<String> vals = decoded.get(key);
+                if (vals != null && !vals.isEmpty() && vals.get(0) != null && !vals.get(0).trim().isEmpty()) {
+                    return vals.get(0).trim();
+                }
+            }
+        }
+        Map<String, String> parms = session.getParms();
+        if (parms != null) {
+            for (String key : new String[]{"table", "meja"}) {
+                String v = parms.get(key);
+                if (v != null && !v.trim().isEmpty()) {
+                    return v.trim();
+                }
+            }
+        }
+        return "";
+    }
+
     @Override
     public Response serve(IHTTPSession session) {
         String uri = session.getUri();
@@ -153,23 +176,53 @@ public class CafeLocalServer extends NanoHTTPD {
 
             if (method == Method.GET && (uri.equals("/api/ping") || uri.equals("/api/heartbeat") || uri.equals("/api/network") || uri.equals("/api/status"))) {
                 String ip = getLocalIpv4Address();
-                String tableParam = session.getParms().get("table");
-                if (tableParam != null && !tableParam.isEmpty()) {
+                String tableParam = extractTableParam(session);
+                long now = System.currentTimeMillis();
+
+                JSONObject tablesObj;
+                try {
+                    tablesObj = new JSONObject(prefs.getString("active_tables_map", "{}"));
+                } catch (Exception ignored) {
+                    tablesObj = new JSONObject();
+                }
+
+                if (!tableParam.isEmpty()) {
+                    tablesObj.put(tableParam, now);
                     prefs.edit()
                         .putString("last_customer_table", tableParam)
-                        .putLong("last_customer_seen", System.currentTimeMillis())
+                        .putLong("last_customer_seen", now)
+                        .putString("active_tables_map", tablesObj.toString())
                         .apply();
                 }
+
+                int activeCount = 0;
+                JSONArray activeTableNames = new JSONArray();
+                JSONArray keys = tablesObj.names();
+                if (keys != null) {
+                    for (int i = 0; i < keys.length(); i++) {
+                        String k = keys.optString(i);
+                        long seenAt = tablesObj.optLong(k, 0L);
+                        if (now - seenAt < 20000L) {
+                            activeCount++;
+                            activeTableNames.put(k);
+                        }
+                    }
+                }
+
                 String lastTable = prefs.getString("last_customer_table", "");
                 long lastSeen = prefs.getLong("last_customer_seen", 0L);
-                boolean hasCust = !lastTable.isEmpty() && (System.currentTimeMillis() - lastSeen < 20000L);
+                if (activeCount == 0 && !lastTable.isEmpty() && (now - lastSeen < 20000L)) {
+                    activeCount = 1;
+                    activeTableNames.put(lastTable);
+                }
 
                 JSONObject statusObj = new JSONObject();
                 statusObj.put("ok", true);
                 statusObj.put("online", true);
                 statusObj.put("ip", ip);
                 statusObj.put("port", 8080);
-                statusObj.put("activeCustomers", hasCust ? 1 : 0);
+                statusObj.put("activeCustomers", activeCount);
+                statusObj.put("activeTables", activeTableNames);
                 statusObj.put("lastTable", lastTable);
                 return corsJson(Response.Status.OK, statusObj.toString());
             }
@@ -202,6 +255,11 @@ public class CafeLocalServer extends NanoHTTPD {
                 return corsJson(Response.Status.OK, ordersStr);
             }
 
+            if (method == Method.POST && uri.equals("/api/orders/clear")) {
+                prefs.edit().putString("cafe_orders", "[]").apply();
+                return corsJson(Response.Status.OK, "{\"ok\":true}");
+            }
+
             if (method == Method.POST && uri.equals("/api/order-status")) {
                 String body = readRequestBody(session);
                 if (body != null && !body.isEmpty()) {
@@ -209,17 +267,28 @@ public class CafeLocalServer extends NanoHTTPD {
                     String targetId = req.optString("id");
                     String newStatus = req.optString("status");
                     boolean paid = req.optBoolean("paid", false);
+                    boolean deleteOrder = req.optBoolean("delete", false);
+
                     JSONArray arr = new JSONArray(prefs.getString("cafe_orders", "[]"));
+                    JSONArray nextArr = new JSONArray();
+                    boolean found = false;
+
                     for (int i = 0; i < arr.length(); i++) {
                         JSONObject o = arr.getJSONObject(i);
                         if (targetId.equals(o.optString("id"))) {
+                            found = true;
+                            if (deleteOrder) {
+                                continue;
+                            }
                             if (!newStatus.isEmpty()) o.put("status", newStatus);
                             if (req.has("paid")) o.put("paid", paid);
                         }
+                        nextArr.put(o);
                     }
-                    prefs.edit().putString("cafe_orders", arr.toString()).apply();
+                    prefs.edit().putString("cafe_orders", nextArr.toString()).apply();
+                    return corsJson(Response.Status.OK, "{\"ok\":true,\"found\":" + found + "}");
                 }
-                return corsJson(Response.Status.OK, "{\"ok\":true}");
+                return corsJson(Response.Status.BAD_REQUEST, "{\"ok\":false,\"error\":\"Empty body\"}");
             }
 
             return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "404 Not Found");
