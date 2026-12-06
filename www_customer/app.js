@@ -232,6 +232,7 @@ $('submitTableOrderBtn').onclick = async () => {
     });
     if (!res.ok) throw new Error('Server error');
 
+    setConnectionUI(true);
     myOrders.unshift(orderPayload);
     saveJson('cust_cafe_orders', myOrders);
     cart = [];
@@ -243,10 +244,22 @@ $('submitTableOrderBtn').onclick = async () => {
     $('historySection').scrollIntoView({ behavior: 'smooth' });
     notify('✅ Pesanan berhasil dikirim! Mohon tunggu, pesanan & nota segera diantar ke meja Anda.');
   } catch (e) {
-    notify('⚠️ Gagal terhubung ke kasir. Pastikan HP terhubung ke Wi-Fi Kafe.');
+    setConnectionUI(false);
+    pendingQueue.push(orderPayload);
+    saveJson('cust_pending_orders', pendingQueue);
+    if (!myOrders.some(x => x.id === orderPayload.id)) {
+      myOrders.unshift(orderPayload);
+      saveJson('cust_cafe_orders', myOrders);
+    }
+    cart = [];
+    $('custNote').value = '';
+    renderCart();
+    updateHistoryBadge();
+    renderHistory();
+    notify('⏳ Kasir sedang offline/terputus. Pesanan disimpan & otomatis dikirim saat terhubung kembali.');
   } finally {
     btn.disabled = false;
-    btn.textContent = '🛎️ Kirim Pesanan ke Kasir Sekarang';
+    btn.textContent = isServerOnline ? '🛎️ Kirim Pesanan ke Kasir Sekarang' : `⏳ Antrean Kirim (${pendingQueue.length})`;
   }
 };
 
@@ -320,5 +333,105 @@ renderMenus();
 renderCart();
 updateHistoryBadge();
 renderHistory();
-fetchCafeMenuFromLocalServer();
-setInterval(syncOrderStatusesFromServer, 5000);
+
+let isServerOnline = false;
+let reconnectTimer = null;
+let reconnectDelayMs = 1500;
+let pendingQueue = loadJson('cust_pending_orders', []);
+
+function setConnectionUI(online, detailMsg = '') {
+  isServerOnline = online;
+  const pill = $('connPill');
+  if (pill) {
+    pill.textContent = online ? '🟢 Kasir Online (Wi-Fi)' : '🔴 Kasir Offline • Auto-Reconnect';
+  }
+  if ($('syncStatusText')) {
+    if (online) {
+      $('syncStatusText').textContent = detailMsg || '🟢 Terhubung ke Aplikasi Owner & Kasir Kafe (Wi-Fi Lokal). Pesanan langsung masuk otomatis.';
+    } else {
+      $('syncStatusText').textContent = detailMsg || '🟡 Menunggu koneksi ke HP Owner/Kasir dalam satu jaringan Wi-Fi... Pelanggan akan otomatis terhubung kembali.';
+    }
+  }
+  if ($('submitTableOrderBtn')) {
+    if (!online && pendingQueue.length > 0) {
+      $('submitTableOrderBtn').textContent = `⏳ Menunggu Kasir Online (${pendingQueue.length} Antrean)`;
+    } else if (!$('submitTableOrderBtn').disabled) {
+      $('submitTableOrderBtn').textContent = '🛎️ Kirim Pesanan ke Kasir Sekarang';
+    }
+  }
+}
+
+async function flushPendingQueue() {
+  if (!isServerOnline || !pendingQueue.length) return;
+  const remaining = [];
+  let sentCount = 0;
+  for (const ord of pendingQueue) {
+    try {
+      const res = await fetch('/api/order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(ord)
+      });
+      if (!res.ok) throw new Error('Failed');
+      sentCount++;
+      if (!myOrders.some(x => x.id === ord.id)) {
+        myOrders.unshift(ord);
+      }
+    } catch (e) {
+      remaining.push(ord);
+    }
+  }
+  pendingQueue = remaining;
+  saveJson('cust_pending_orders', pendingQueue);
+  if (sentCount > 0) {
+    saveJson('cust_cafe_orders', myOrders);
+    updateHistoryBadge();
+    renderHistory();
+    notify(`✅ ${sentCount} pesanan antrean otomatis terkirim ke kasir!`);
+  }
+}
+
+async function checkServerAndSync(forceMenuRefresh = false) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 2500);
+  try {
+    const pingRes = await fetch('/api/ping', { cache: 'no-store', signal: controller.signal });
+    clearTimeout(timeout);
+    if (!pingRes.ok) throw new Error('Ping failed');
+
+    const wasOffline = !isServerOnline;
+    reconnectDelayMs = 1500;
+    setConnectionUI(true);
+
+    if (wasOffline || forceMenuRefresh) {
+      await fetchCafeMenuFromLocalServer();
+    }
+    await flushPendingQueue();
+    await syncOrderStatusesFromServer();
+  } catch (e) {
+    clearTimeout(timeout);
+    setConnectionUI(false);
+    reconnectDelayMs = Math.min(reconnectDelayMs * 1.4, 8000);
+  }
+}
+
+function startAutoReconnectLoop() {
+  if (reconnectTimer) clearInterval(reconnectTimer);
+  checkServerAndSync(true);
+  reconnectTimer = setInterval(() => {
+    checkServerAndSync(false);
+  }, 3000);
+}
+
+window.addEventListener('online', () => {
+  checkServerAndSync(true);
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    checkServerAndSync(true);
+  }
+});
+
+startAutoReconnectLoop();
+

@@ -99,7 +99,7 @@ async function pullOrdersFromLocalServer(silent = false) {
         if (addedCount > 0) notify(`🔔 ${addedCount} pesanan meja baru masuk!`);
         else if (!silent) notify('Daftar pesanan meja sudah terbaru');
       }
-      $('serverBadge').textContent = '🟢 Web Lokal Aktif :8080';
+      $('serverBadge').textContent = '🟢 Owner + Kasir + Web Lokal :8080';
       return;
     }
   } catch (e) {
