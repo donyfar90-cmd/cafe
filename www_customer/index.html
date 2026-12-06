@@ -1,149 +1,132 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Kafe Nusantara - Self-Order Customer</title>
-  <style>
-    :root {
-      --bg: #f6efe9; --card: #ffffff; --primary: #5c3422; --primary-dark: #3f2114;
-      --accent: #e67e22; --text: #2d1e17; --muted: #7a665c; --border: #e7dad0;
-    }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); padding-bottom: 92px; }
-    .header { background: linear-gradient(145deg, #6b3d28, #4b2819); color: #fff; padding: 18px 16px 22px; border-bottom-left-radius: 24px; border-bottom-right-radius: 24px; }
-    .brand-row { display: flex; align-items: center; gap: 12px; }
-    .logo-box { width: 48px; height: 48px; border-radius: 14px; background: rgba(255,255,255,0.16); display: flex; align-items: center; justify-content: center; font-size: 24px; }
-    .brand-title { font-size: 20px; font-weight: 800; margin: 2px 0; }
-    .brand-sub { font-size: 12px; opacity: 0.85; }
-    .pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-    .pill { border: none; border-radius: 999px; padding: 8px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer; }
-    .pill-table { background: #e67e22; color: #fff; }
-    .pill-status { background: #fff; color: var(--primary); }
-    .menu-grid { display: grid; grid-template-columns: 1fr; gap: 10px; padding: 14px; }
-    .menu-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-    .btn-add { background: var(--primary); color: #fff; border: none; border-radius: 10px; padding: 8px 14px; font-weight: 700; cursor: pointer; }
-    .cart-bar { position: fixed; left: 12px; right: 12px; bottom: 12px; background: var(--primary-dark); color: #fff; border-radius: 16px; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; }
-    .btn-send { background: var(--accent); color: #fff; border: none; border-radius: 10px; padding: 10px 14px; font-weight: 800; cursor: pointer; }
-    .toast { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); background: #222; color: #fff; padding: 9px 15px; border-radius: 999px; font-size: 12.5px; display: none; z-index: 99; }
-  </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#5c331d">
+  <title>Menu Kafe — Scan & Pesan Langsung</title>
+  <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <div id="toast" class="toast"></div>
-  <header class="header">
-    <div class="brand-row">
-      <div class="logo-box">☕</div>
-      <div>
-        <div class="brand-title">Kafe Nusantara</div>
-        <div class="brand-sub">Jl. Kopi Nikmat No. 12</div>
+  <header class="hero-header">
+    <div class="hero-inner">
+      <div class="brand-row">
+        <div class="brand-badge" id="custLogoBox">☕</div>
+        <div>
+          <span class="eyebrow" id="custEyebrow">SELF-ORDER MENU KAFE</span>
+          <h1 id="headerShopTitle">Kafe Nusantara</h1>
+          <small id="headerShopAddress" class="header-sub">Fresh Brew & Cozy Space</small>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span class="table-pill" id="tableBadge">🪑 Meja 01</span>
+        <span class="table-pill" id="connPill">🟡 Menghubungkan ke kasir...</span>
+        <button id="openHistoryBtn" class="pill-btn solid" type="button">
+          Status Pesanan <span id="historyCount" class="count-chip">0</span>
+        </button>
       </div>
     </div>
-    <div class="pill-row">
-      <span class="pill pill-table" id="mejaBadge">Meja 01</span>
-      <button type="button" class="pill pill-status" id="btnSyncIp">🔄 Sync IP Kasir</button>
+
+    <div class="hero-banner">
+      <div>
+        <h2>Pilih menu favorit Anda langsung dari meja, pesanan otomatis masuk ke kasir!</h2>
+        <p id="syncStatusText">Terhubung ke server kasir kafe. Pesanan akan segera dibuat & diantar ke meja Anda.</p>
+      </div>
+      <div class="promo-tag">
+        <span>PESAN CEPAT</span>
+        <strong>Scan • Pilih • Diantar</strong>
+      </div>
     </div>
   </header>
 
-  <main class="menu-grid" id="menuList"></main>
+  <main class="container">
+    <section class="toolbar" aria-label="Filter dan Pencarian Menu">
+      <div class="categories" id="categoryTabs">
+        <button class="cat-btn active" type="button" data-cat="Semua">Semua Menu</button>
+        <button class="cat-btn" type="button" data-cat="Kopi">☕ Kopi</button>
+        <button class="cat-btn" type="button" data-cat="Non-Kopi">🍵 Non-Kopi</button>
+        <button class="cat-btn" type="button" data-cat="Makanan">🍛 Makanan</button>
+        <button class="cat-btn" type="button" data-cat="Snack">🥐 Snack</button>
+      </div>
+      <input id="searchMenu" class="search-input" type="search" placeholder="Cari kopi, latte, makanan, snack...">
+    </section>
 
-  <div class="cart-bar">
-    <div>
-      <div id="cartSummaryText" style="font-size:13px;font-weight:700;">0 item • Rp 0</div>
-    </div>
-    <button type="button" class="btn-send" id="btnKirimPesanan">Kirim Pesanan</button>
-  </div>
+    <section aria-label="Katalog Menu Kafe">
+      <div id="menuGrid" class="menu-grid"></div>
+    </section>
 
-  <script>
-    (function() {
-      const params = new URLSearchParams(window.location.search);
-      const meja = params.get('meja') || '01';
-      document.getElementById('mejaBadge').textContent = 'Meja ' + String(meja).padStart(2, '0');
-
-      const menus = [
-        { id: '1', name: 'Kopi Susu Gula Aren', price: 20000, desc: 'Espresso house blend dengan susu segar & gula aren.' },
-        { id: '2', name: 'Nasi Goreng Nusantara', price: 28000, desc: 'Nasi goreng bumbu rempah khas dengan ayam suwir & telur.' },
-        { id: '3', name: 'Rice Bowl Ayam Sambal Matah', price: 26000, desc: 'Ayam crispy dengan sambal matah hangat.' }
-      ];
-      let cart = [];
-
-      function rp(n) { return 'Rp ' + Number(n || 0).toLocaleString('id-ID'); }
-      function toast(msg) {
-        const el = document.getElementById('toast');
-        el.textContent = msg;
-        el.style.display = 'block';
-        setTimeout(() => { el.style.display = 'none'; }, 2200);
-      }
-
-      function renderCart() {
-        const qty = cart.reduce((s, i) => s + i.qty, 0);
-        const total = cart.reduce((s, i) => s + i.qty * i.price, 0);
-        document.getElementById('cartSummaryText').textContent = `${qty} item • ${rp(total)}`;
-      }
-
-      function renderMenus() {
-        const box = document.getElementById('menuList');
-        box.innerHTML = menus.map(m => `
-          <div class="menu-card">
-            <div>
-              <div style="font-weight:800;font-size:15px;">${m.name}</div>
-              <div style="font-size:12.5px;color:#7a665c;margin:3px 0 6px;">${m.desc}</div>
-              <div style="font-weight:800;color:#5c3422;">${rp(m.price)}</div>
-            </div>
-            <button type="button" class="btn-add" onclick="window.__addItem('${m.id}')">+ Pilih</button>
+    <section class="order-section" id="orderSection" aria-label="Keranjang Pesanan Meja">
+      <div class="order-card">
+        <div class="section-head">
+          <div>
+            <h3>🧺 Pesanan Meja Anda</h3>
+            <p class="muted">Tambahkan catatan seperti <i>Less Sugar, Extra Ice, Tidak Pedas</i> di tiap menu jika perlu.</p>
           </div>
-        `).join('');
-      }
+          <button id="clearCartBtn" class="link-danger" type="button">Kosongkan</button>
+        </div>
 
-      window.__addItem = function(id) {
-        const m = menus.find(x => x.id === id);
-        if (!m) return;
-        const found = cart.find(x => x.id === id);
-        if (found) found.qty += 1;
-        else cart.push({ id: m.id, name: m.name, price: m.price, qty: 1 });
-        renderCart();
-        toast('+ ' + m.name);
-      };
+        <div id="cartList" class="cart-list"></div>
 
-      document.getElementById('btnSyncIp').addEventListener('click', async () => {
-        const base = window.location.origin.startsWith('http') ? window.location.origin : 'http://192.168.1.10:8080';
-        try {
-          const r = await fetch(base + '/api/network', { cache: 'no-store' });
-          if (r.ok) {
-            const d = await r.json();
-            toast('IP Kasir: ' + (d.ip || '') + ':' + (d.port || 8080));
-            return;
-          }
-        } catch (e) {}
-        toast('Mengecek koneksi kasir...');
-      });
+        <div class="form-grid">
+          <label>
+            Nomor Meja *
+            <input id="tableInput" type="text" placeholder="Meja 01" value="Meja 01">
+          </label>
+          <label>
+            Nama Pemesan *
+            <input id="custName" type="text" placeholder="Contoh: Budi">
+          </label>
+          <label>
+            Rencana Pembayaran
+            <select id="payMethodInput">
+              <option value="Tunai di Meja / Kasir">💵 Tunai saat Diantar / di Kasir</option>
+              <option value="QRIS">📱 Scan QRIS</option>
+              <option value="Transfer">🏦 Transfer</option>
+            </select>
+          </label>
+          <label>
+            Catatan Tambahan Meja
+            <input id="custNote" type="text" placeholder="Contoh: Minta sedotan kertas / tisu ekstra">
+          </label>
+        </div>
 
-      document.getElementById('btnKirimPesanan').addEventListener('click', async () => {
-        if (!cart.length) { toast('Pilih menu dulu'); return; }
-        const total = cart.reduce((s, i) => s + i.qty * i.price, 0);
-        const order = {
-          id: 'ORD-' + Date.now(),
-          table: 'Meja ' + String(meja).padStart(2, '0'),
-          items: cart,
-          total,
-          status: 'Baru Masuk',
-          createdAt: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
-        };
-        const base = window.location.origin.startsWith('http') ? window.location.origin : 'http://192.168.1.10:8080';
-        try {
-          await fetch(base + '/api/order', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(order)
-          });
-        } catch (e) {}
-        cart = [];
-        renderCart();
-        toast('Pesanan dikirim ke kasir');
-      });
+        <div class="summary-box">
+          <div class="summary-row">
+            <span>Total Item</span>
+            <strong id="totalQtyText">0 item</strong>
+          </div>
+          <div class="summary-row">
+            <span>Meja Pengantaran</span>
+            <strong id="summaryTableText">Meja 01</strong>
+          </div>
+          <div class="summary-row">
+            <span>Total Tagihan</span>
+            <strong id="subtotalText">Rp 0</strong>
+          </div>
+        </div>
 
-      renderMenus();
-      renderCart();
-    })();
-  </script>
+        <div class="action-stack">
+          <button id="submitTableOrderBtn" class="btn-primary" type="button">🛎️ Kirim Pesanan ke Kasir Sekarang</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="historySection" class="history-card hidden" aria-label="Status Pesanan Meja">
+      <div class="section-head">
+        <div>
+          <h3>📋 Status Pesanan Anda</h3>
+          <p class="muted">Pantau apakah pesanan sedang dibuat, sedang diantar ke meja, atau sudah selesai.</p>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button id="refreshStatusBtn" class="pill-btn ghost-dark" type="button">🔄 Segarkan</button>
+          <button id="closeHistoryBtn" class="pill-btn ghost-dark" type="button">Tutup</button>
+        </div>
+      </div>
+      <div id="historyList" class="history-list"></div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="./app.js" defer></script>
 </body>
 </html>
