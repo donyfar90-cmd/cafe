@@ -7,11 +7,7 @@ import fi.iki.elonen.NanoHTTPD;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.Inet4Address;
-import java.net.InetAddress;
-import java.net.NetworkInterface;
-import java.util.Collections;
-import java.util.Enumeration;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 import org.json.JSONArray;
@@ -25,27 +21,6 @@ public class CafeLocalServer extends NanoHTTPD {
         super(port);
         this.context = context.getApplicationContext();
         this.prefs = this.context.getSharedPreferences("KasirKuCafeLocalDB", Context.MODE_PRIVATE);
-    }
-
-    public static String getLocalIpv4Address() {
-        try {
-            Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
-            if (interfaces != null) {
-                for (NetworkInterface ni : Collections.list(interfaces)) {
-                    if (ni.isLoopback() || !ni.isUp()) continue;
-                    for (InetAddress addr : Collections.list(ni.getInetAddresses())) {
-                        if (!addr.isLoopbackAddress() && addr instanceof Inet4Address) {
-                            String host = addr.getHostAddress();
-                            if (host != null && !host.isEmpty()) {
-                                return host;
-                            }
-                        }
-                    }
-                }
-            }
-        } catch (Exception ignored) {
-        }
-        return "127.0.0.1";
     }
 
     private Response corsJson(Response.Status status, String json) {
@@ -79,6 +54,7 @@ public class CafeLocalServer extends NanoHTTPD {
         }
 
         try {
+            // Serve Customer Web App on root or /meja/XX
             if (method == Method.GET && (uri.equals("/") || uri.equals("/index.html") || uri.startsWith("/meja"))) {
                 String html = readAssetText("customer_web/index.html");
                 return newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", html);
@@ -92,16 +68,18 @@ public class CafeLocalServer extends NanoHTTPD {
                 return newFixedLengthResponse(Response.Status.OK, "application/javascript; charset=utf-8", js);
             }
 
+            // API: Health / Online Check for Customer Auto-Reconnect
             if (method == Method.GET && uri.equals("/api/ping")) {
-                String ip = getLocalIpv4Address();
-                return corsJson(Response.Status.OK, "{\"ok\":true,\"online\":true,\"ip\":\"" + ip + "\",\"port\":8080}");
+                return corsJson(Response.Status.OK, "{\"ok\":true,\"online\":true,\"port\":8080}");
             }
 
+            // API: Get Cafe Branding & Menu
             if (method == Method.GET && uri.equals("/api/menu")) {
                 String stateJson = prefs.getString("cafe_state", "{\"shop\":{\"name\":\"Kafe Nusantara\",\"tagline\":\"Kopi & Sajian Hangat\",\"logo\":\"\"},\"menus\":[]}");
                 return corsJson(Response.Status.OK, stateJson);
             }
 
+            // API: Owner pushes updated Cafe Branding & Menu to Local Server
             if (method == Method.POST && uri.equals("/api/sync-state")) {
                 Map<String, String> files = new HashMap<>();
                 session.parseBody(files);
@@ -112,6 +90,7 @@ public class CafeLocalServer extends NanoHTTPD {
                 return corsJson(Response.Status.OK, "{\"ok\":true}");
             }
 
+            // API: Customer submits new Table Order
             if (method == Method.POST && uri.equals("/api/order")) {
                 Map<String, String> files = new HashMap<>();
                 session.parseBody(files);
@@ -131,11 +110,13 @@ public class CafeLocalServer extends NanoHTTPD {
                 return corsJson(Response.Status.BAD_REQUEST, "{\"ok\":false,\"error\":\"Empty body\"}");
             }
 
+            // API: Owner fetches incoming orders & Customer checks order status
             if (method == Method.GET && uri.equals("/api/orders")) {
                 String ordersStr = prefs.getString("cafe_orders", "[]");
                 return corsJson(Response.Status.OK, ordersStr);
             }
 
+            // API: Owner updates order status (Baru Masuk -> Diproses -> Diantar -> Selesai)
             if (method == Method.POST && uri.equals("/api/order-status")) {
                 Map<String, String> files = new HashMap<>();
                 session.parseBody(files);
