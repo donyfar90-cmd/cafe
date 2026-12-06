@@ -16,6 +16,8 @@ Workflow GitHub Actions **Build KasirKu Cafe POS, Kasir & Web Server APK** memba
 ## Catatan jaringan
 - HP Customer dan tablet Owner harus berada di subnet/Wi-Fi yang sama. QR Code hanya membuka halaman; QR tidak menyambungkan HP ke Wi-Fi secara otomatis.
 - Komunikasi menu/pesanan lokal tidak membutuhkan internet. Internet hanya diperlukan untuk fitur eksternal seperti WhatsApp.
-- Jika IP terdeteksi salah, isi IP tablet secara manual di pengaturan QR. Gunakan alamat IPv4 Wi-Fi tablet dan port `8080`.
+- Jika IP terdeteksi salah, isi IP IPv4 Wi-Fi tablet secara manual di pengaturan QR (tanpa `http://` dan tanpa `:8080`); port `8080` ditambahkan otomatis.
+- Jika QR tidak tampil di APK Owner, pastikan server lokal aktif dan buka ulang tab QR. Endpoint gambar QR diambil dari `http://127.0.0.1:8080/api/qr`.
+- Jika sinkron menu gagal, lihat indikator server di Owner. Menu akan dicoba ulang tiga kali; pastikan port `8080` tidak dipakai aplikasi lain.
 - Hindari Wi-Fi tamu atau router dengan client isolation.
 - Server lokal aktif selama proses APK Owner berjalan; jangan paksa berhenti aplikasi.
