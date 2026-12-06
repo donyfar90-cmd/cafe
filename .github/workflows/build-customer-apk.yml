@@ -1,4 +1,4 @@
-name: Build Hitung Dapur Customer APK
+name: Build Menu Kafe Customer APK
 
 on:
   workflow_dispatch:
@@ -51,23 +51,10 @@ jobs:
           ./gradlew assembleDebug
 
       - name: Rename Customer APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk hitung-dapur-customer.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk menu-kafe-customer.apk
 
       - name: Upload Customer APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Hitung-Dapur-Customer-APK
-          path: hitung-dapur-customer.apk
-
-      - name: Publish Customer APK to GitHub Releases
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          TAG_NAME="apk-customer-latest"
-          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            gh release upload "$TAG_NAME" hitung-dapur-customer.apk --clobber
-          else
-            gh release create "$TAG_NAME" hitung-dapur-customer.apk \
-              --title "Hitung Dapur Customer APK (Latest)" \
-              --notes "Unduh hitung-dapur-customer.apk untuk aplikasi pemesanan pelanggan."
-          fi
+          name: Menu-Kafe-Customer-APK
+          path: menu-kafe-customer.apk

@@ -1,4 +1,4 @@
-name: Build Hitung Dapur Owner APK
+name: Build KasirKu Cafe Admin APK
 
 on:
   workflow_dispatch:
@@ -7,8 +7,11 @@ on:
       - main
     paths:
       - 'www_owner/**'
+      - 'www_customer/**'
+      - 'native-server-template/**'
       - 'capacitor.owner.config.json'
       - 'package.json'
+      - 'scripts/generate-icons.py'
       - '.github/workflows/build-owner-apk.yml'
 
 permissions:
@@ -34,9 +37,11 @@ jobs:
           java-version: '17'
 
       - name: Install dependencies
-        run: npm install
+        run: |
+          npm install
+          python3 -m pip install Pillow
 
-      - name: Prepare Android project for Owner APK
+      - name: Prepare Android project with Local Web Server (NanoHTTPD)
         run: |
           cp capacitor.owner.config.json capacitor.config.json
           if [ ! -d "android" ]; then
@@ -44,30 +49,66 @@ jobs:
           fi
           npx cap sync android
 
+          # 1. Inject NanoHTTPD dependency into app/build.gradle
+          if ! grep -q "nanohttpd" android/app/build.gradle; then
+            sed -i '/dependencies {/a \    implementation "org.nanohttpd:nanohttpd:2.3.1"' android/app/build.gradle
+          fi
+
+          # 2. Allow cleartext HTTP traffic in AndroidManifest.xml
+          sed -i 's/<application /<application android:usesCleartextTraffic="true" /g' android/app/src/main/AndroidManifest.xml
+
+          # 3. Copy customer web assets into Android assets/customer_web
+          mkdir -p android/app/src/main/assets/customer_web
+          cp -r www_customer/* android/app/src/main/assets/customer_web/
+
+          # 4. Copy Java NanoHTTPD Server & MainActivity
+          PKG_DIR="android/app/src/main/java/com/kasirku/cafe/admin"
+          mkdir -p "$PKG_DIR"
+          cp native-server-template/CafeLocalServer.java "$PKG_DIR/"
+          cp native-server-template/MainActivity.java "$PKG_DIR/"
+
+          # 5. Generate & apply Cafe Launcher Icons
+          python3 scripts/generate-icons.py
+          for pair in "mdpi:48" "hdpi:72" "xhdpi:96" "xxhdpi:144" "xxxhdpi:192"; do
+            density=${pair%%:*}; size=${pair##*:}
+            mkdir -p android/app/src/main/res/mipmap-${density}
+            cp assets/icons/cafe-${size}.png android/app/src/main/res/mipmap-${density}/ic_launcher.png
+            cp assets/icons/cafe-${size}.png android/app/src/main/res/mipmap-${density}/ic_launcher_round.png
+            cp assets/icons/cafe-${size}.png android/app/src/main/res/mipmap-${density}/ic_launcher_foreground.png
+          done
+          mkdir -p android/app/src/main/res/mipmap-anydpi-v26 android/app/src/main/res/values
+          cat > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+            <background android:drawable="@color/cafe_icon_bg" />
+            <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+          </adaptive-icon>
+          EOF
+          cat > android/app/src/main/res/values/cafe_icon_color.xml <<'EOF'
+          <resources><color name="cafe_icon_bg">#4E2A18</color></resources>
+          EOF
+
       - name: Build Debug APK
         run: |
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Rename Owner APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk hitung-dapur-owner.apk
+      - name: Rename Admin APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk kasirku-cafe-admin.apk
 
-      - name: Upload Owner APK Artifact
+      - name: Upload Admin APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Hitung-Dapur-Owner-APK
-          path: hitung-dapur-owner.apk
+          name: KasirKu-Cafe-Admin-APK
+          path: kasirku-cafe-admin.apk
 
-      - name: Publish Owner APK to GitHub Releases
+      - name: Publish Admin APK to GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG_NAME="apk-owner-latest"
+          TAG_NAME="apk-cafe-admin-latest"
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            gh release upload "$TAG_NAME" hitung-dapur-owner.apk --clobber
+            gh release upload "$TAG_NAME" kasirku-cafe-admin.apk --clobber
           else
-            gh release create "$TAG_NAME" hitung-dapur-owner.apk \
-              --title "Hitung Dapur Owner APK (Latest)" \
-              --notes "Unduh hitung-dapur-owner.apk untuk aplikasi pemilik (sinkron menu & pesanan dengan customer)."
+            gh release create "$TAG_NAME" kasirku-cafe-admin.apk               --title "KasirKu Cafe Admin APK (Latest)"               --notes "APK Kasir & Admin Kafe dengan Server Web Lokal QR Meja (port 8080)."
           fi

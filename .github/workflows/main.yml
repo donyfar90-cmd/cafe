@@ -1,4 +1,4 @@
-name: Deploy Toko
+name: Deploy Web Menu Kafe
 
 on:
   push:
@@ -25,7 +25,7 @@ jobs:
       - name: Prepare static site files
         run: |
           mkdir -p site
-          cp index.html style.css app.js site/
+          cp -r www_customer/* site/
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
