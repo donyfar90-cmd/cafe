@@ -253,7 +253,8 @@ function formatCafeReceipt(order) {
     `  ${cafeBrand.footer || 'Terima kasih atas kunjungan Anda!'}`,
     `================================`
   ].filter(Boolean);
-  return lines.join('\n');
+  return lines.join('
+');
 }
 
 function openReceiptModal(order) {
@@ -397,7 +398,7 @@ function renderQrCards() {
   for (let i = 1; i <= count; i++) {
     const mejaLabel = `Meja ${String(i).padStart(2, '0')}`;
     const url = `http://${ip}:8080/meja/${i}?meja=${encodeURIComponent(mejaLabel)}`;
-    const qrImg = `/api/qr?text=${encodeURIComponent(url)}`;
+    const qrImg = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}`;
     cards.push(`
       <div class="qr-card">
         <div style="font-weight:800;color:var(--coffee);margin-bottom:6px;">🪑 ${mejaLabel}</div>
