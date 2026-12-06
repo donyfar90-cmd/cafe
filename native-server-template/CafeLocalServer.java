@@ -103,7 +103,8 @@ public class CafeLocalServer extends NanoHTTPD {
             }
 
             if (method == Method.GET && uri.equals("/api/menu")) {
-                String stateJson = prefs.getString("cafe_state", "{\"shop\":{\"name\":\"Kafe Nusantara\",\"tagline\":\"Kopi & Sajian Hangat\",\"logo\":\"\"},\"menus":[]}");
+                String defaultState = "{\"shop\":{\"name\":\"Kafe Nusantara\",\"tagline\":\"Kopi & Sajian Hangat\",\"logo\":\"\"},\"menus\":[]}";
+                String stateJson = prefs.getString("cafe_state", defaultState);
                 return corsJson(Response.Status.OK, stateJson);
             }
 
@@ -165,7 +166,8 @@ public class CafeLocalServer extends NanoHTTPD {
 
             return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "404 Not Found");
         } catch (Exception e) {
-            return corsJson(Response.Status.INTERNAL_ERROR, "{\"ok\":false,"error\":\"" + e.getMessage() + "\"}");
+            String msg = e.getMessage() != null ? e.getMessage().replace("\"", "\\\"") : "error";
+            return corsJson(Response.Status.INTERNAL_ERROR, "{\"ok\":false,\"error\":\"" + msg + "\"}");
         }
     }
 }
