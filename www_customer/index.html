@@ -1,132 +1,120 @@
-<!doctype html>
-<html lang="id">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#5c331d">
-  <title>Menu Kafe — Scan & Pesan Langsung</title>
-  <link rel="stylesheet" href="./style.css">
-</head>
-<body>
-  <header class="hero-header">
-    <div class="hero-inner">
-      <div class="brand-row">
-        <div class="brand-badge" id="custLogoBox">☕</div>
-        <div>
-          <span class="eyebrow" id="custEyebrow">SELF-ORDER MENU KAFE</span>
-          <h1 id="headerShopTitle">Kafe Nusantara</h1>
-          <small id="headerShopAddress" class="header-sub">Fresh Brew & Cozy Space</small>
-        </div>
-      </div>
-      <div class="header-actions">
-        <span class="table-pill" id="tableBadge">🪑 Meja 01</span>
-        <span class="table-pill" id="connPill">🟡 Menghubungkan ke kasir...</span>
-        <button id="openHistoryBtn" class="pill-btn solid" type="button">
-          Status Pesanan <span id="historyCount" class="count-chip">0</span>
-        </button>
-      </div>
-    </div>
+  const params = new URLSearchParams(window.location.search);
+  const urlMeja = params.get('meja');
+  const urlServer = params.get('server');
 
-    <div class="hero-banner">
-      <div>
-        <h2>Pilih menu favorit Anda langsung dari meja, pesanan otomatis masuk ke kasir!</h2>
-        <p id="syncStatusText">Terhubung ke server kasir kafe. Pesanan akan segera dibuat & diantar ke meja Anda.</p>
-      </div>
-      <div class="promo-tag">
-        <span>PESAN CEPAT</span>
-        <strong>Scan • Pilih • Diantar</strong>
-      </div>
-    </div>
-  </header>
+  let serverUrl = (window.location.protocol === 'http:' && window.location.host && !window.location.hostname.endsWith('.github.io'))
+    ? window.location.origin
+    : (urlServer || localStorage.getItem('kn_server_url') || '');
 
-  <main class="container">
-    <section class="toolbar" aria-label="Filter dan Pencarian Menu">
-      <div class="categories" id="categoryTabs">
-        <button class="cat-btn active" type="button" data-cat="Semua">Semua Menu</button>
-        <button class="cat-btn" type="button" data-cat="Kopi">☕ Kopi</button>
-        <button class="cat-btn" type="button" data-cat="Non-Kopi">🍵 Non-Kopi</button>
-        <button class="cat-btn" type="button" data-cat="Makanan">🍛 Makanan</button>
-        <button class="cat-btn" type="button" data-cat="Snack">🥐 Snack</button>
-      </div>
-      <input id="searchMenu" class="search-input" type="search" placeholder="Cari kopi, latte, makanan, snack...">
-    </section>
+  if (window.location.protocol === 'http:' && window.location.host && !window.location.hostname.endsWith('.github.io')) {
+    localStorage.setItem('kn_server_url', serverUrl);
+    localStorage.setItem('kn_lan_host', window.location.host);
+  }
+  if (urlServer) localStorage.setItem('kn_server_url', urlServer);
 
-    <section aria-label="Katalog Menu Kafe">
-      <div id="menuGrid" class="menu-grid"></div>
-    </section>
+  function getActiveServerBase() {
+    if (window.location.protocol === 'http:' && window.location.host && !window.location.hostname.endsWith('.github.io')) {
+      return window.location.origin;
+    }
+    return String(serverUrl || '').replace(/\/+$/, '');
+  }
 
-    <section class="order-section" id="orderSection" aria-label="Keranjang Pesanan Meja">
-      <div class="order-card">
-        <div class="section-head">
-          <div>
-            <h3>🧺 Pesanan Meja Anda</h3>
-            <p class="muted">Tambahkan catatan seperti <i>Less Sugar, Extra Ice, Tidak Pedas</i> di tiap menu jika perlu.</p>
-          </div>
-          <button id="clearCartBtn" class="link-danger" type="button">Kosongkan</button>
-        </div>
+  async function syncIpFromOwner() {
+    const candidates = [];
+    const activeBase = getActiveServerBase();
+    if (activeBase) candidates.push(activeBase);
+    const savedIp = localStorage.getItem('kn_server_ip') || localStorage.getItem('kn_lan_host');
+    if (savedIp) {
+      const normalized = /^https?:\/\//i.test(savedIp) ? savedIp.replace(/\/+$/, '') : 'http://' + savedIp.replace(/\/+$/, '');
+      if (!candidates.includes(normalized)) candidates.push(normalized);
+    }
 
-        <div id="cartList" class="cart-list"></div>
+    for (const base of candidates) {
+      try {
+        const res = await fetch(`${base}/api/network`, { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          const ownerHost = (data.ip && data.ip !== '127.0.0.1')
+            ? `${data.ip}:${data.port || 8080}`
+            : base.replace(/^https?:\/\//i, '');
+          serverUrl = 'http://' + ownerHost;
+          localStorage.setItem('kn_server_url', serverUrl);
+          localStorage.setItem('kn_server_ip', ownerHost);
+          localStorage.setItem('kn_lan_host', ownerHost);
+          await heartbeatAndSync();
+          showToast('IP Kasir tersinkron: ' + ownerHost);
+          return ownerHost;
+        }
+      } catch (e) {}
+    }
+    showToast('Server belum ditemukan. Pastikan HP berada di Wi-Fi kafe dan scan ulang QR dari Owner.');
+    return '';
+  }
 
-        <div class="form-grid">
-          <label>
-            Nomor Meja *
-            <input id="tableInput" type="text" placeholder="Meja 01" value="Meja 01">
-          </label>
-          <label>
-            Nama Pemesan *
-            <input id="custName" type="text" placeholder="Contoh: Budi">
-          </label>
-          <label>
-            Rencana Pembayaran
-            <select id="payMethodInput">
-              <option value="Tunai di Meja / Kasir">💵 Tunai saat Diantar / di Kasir</option>
-              <option value="QRIS">📱 Scan QRIS</option>
-              <option value="Transfer">🏦 Transfer</option>
-            </select>
-          </label>
-          <label>
-            Catatan Tambahan Meja
-            <input id="custNote" type="text" placeholder="Contoh: Minta sedotan kertas / tisu ekstra">
-          </label>
-        </div>
+  const btnSyncIp = document.getElementById('btnSyncKasirIp');
+  if (btnSyncIp) btnSyncIp.addEventListener('click', syncIpFromOwner);
 
-        <div class="summary-box">
-          <div class="summary-row">
-            <span>Total Item</span>
-            <strong id="totalQtyText">0 item</strong>
-          </div>
-          <div class="summary-row">
-            <span>Meja Pengantaran</span>
-            <strong id="summaryTableText">Meja 01</strong>
-          </div>
-          <div class="summary-row">
-            <span>Total Tagihan</span>
-            <strong id="subtotalText">Rp 0</strong>
-          </div>
-        </div>
+  async function heartbeatAndSync() {
+    const meja = document.getElementById('inputTableNo').value.trim() || 'Meja 01';
+    if (bc) bc.postMessage({ type: 'CUSTOMER_HEARTBEAT', table: meja });
 
-        <div class="action-stack">
-          <button id="submitTableOrderBtn" class="btn-primary" type="button">🛎️ Kirim Pesanan ke Kasir Sekarang</button>
-        </div>
-      </div>
-    </section>
+    const btn = document.getElementById('btnCheckConn');
+    const lbl = document.getElementById('connLabel');
+    const desc = document.getElementById('connBannerDesc');
+    const clean = getActiveServerBase();
+    if (!clean) {
+      if (btn) btn.className = 'pill pill-conn offline';
+      if (lbl) lbl.textContent = 'Server belum ditemukan';
+      if (desc) desc.textContent = 'Scan ulang QR meja dari aplikasi Owner setelah tersambung ke Wi-Fi kafe.';
+      return false;
+    }
 
-    <section id="historySection" class="history-card hidden" aria-label="Status Pesanan Meja">
-      <div class="section-head">
-        <div>
-          <h3>📋 Status Pesanan Anda</h3>
-          <p class="muted">Pantau apakah pesanan sedang dibuat, sedang diantar ke meja, atau sudah selesai.</p>
-        </div>
-        <div style="display:flex;gap:6px;">
-          <button id="refreshStatusBtn" class="pill-btn ghost-dark" type="button">🔄 Segarkan</button>
-          <button id="closeHistoryBtn" class="pill-btn ghost-dark" type="button">Tutup</button>
-        </div>
-      </div>
-      <div id="historyList" class="history-list"></div>
-    </section>
-  </main>
+    try {
+      const controller = new AbortController();
+      const t = setTimeout(() => controller.abort(), 2500);
+      let res = await fetch(`${clean}/api/heartbeat?table=${encodeURIComponent(meja)}`, {
+        method: 'GET',
+        signal: controller.signal
+      });
+      if (!res.ok) {
+        res = await fetch(`${clean}/api/ping?table=${encodeURIComponent(meja)}`, {
+          method: 'GET',
+          signal: controller.signal
+        });
+      }
+      clearTimeout(t);
+      if (res.ok) {
+        if (btn) btn.className = 'pill pill-conn online';
+        if (lbl) lbl.textContent = 'Terhubung Kasir';
+        if (desc) desc.textContent = `Terhubung ke ${clean} • ${meja}`;
+        return true;
+      }
+    } catch (e) {}
 
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="./app.js" defer></script>
-</body>
-</html>
+    if (btn) btn.className = 'pill pill-conn offline';
+    if (lbl) lbl.textContent = 'Atur IP Kasir';
+    if (desc) desc.textContent = `Belum terhubung ke ${clean}. Klik tombol di atas untuk cek IP Kasir.`;
+    return false;
+  }
+
+  async function kirimPesananKeOwner(order) {
+    const base = getActiveServerBase();
+    try {
+      let res = await fetch(`${base}/api/order`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(order)
+      });
+      if (!res.ok) {
+        res = await fetch(`${base}/api/orders`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(order)
+        });
+      }
+      if (res.ok) {
+        order.synced = true;
+      }
+    } catch (e) {}
+    return order;
+  }
