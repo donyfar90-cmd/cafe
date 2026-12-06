@@ -1,0 +1,10 @@
+{
+  "appId": "com.kasirku.cafe.menu",
+  "appName": "Menu Kafe Self-Order",
+  "webDir": "www_customer",
+  "bundledWebRuntime": false,
+  "server": {
+    "cleartext": true,
+    "androidScheme": "http"
+  }
+}
