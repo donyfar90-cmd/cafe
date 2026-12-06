@@ -58,26 +58,70 @@ function notify(msg) {
   notify._t = setTimeout(() => { el.style.display = 'none'; }, 3000);
 }
 
-// Push state (branding + menu) to embedded NanoHTTPD local server (port 8080)
+// Alamat loopback hanya untuk komunikasi Owner WebView dengan server di tablet yang sama.
+const LOCAL_SERVER = 'http://127.0.0.1:8080';
+
+async function localRequest(path, options = {}, timeoutMs = 5000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(`${LOCAL_SERVER}${path}`, {
+      ...options, cache: 'no-store', signal: controller.signal
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status} ${path}`);
+    return response;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Push state; retry karena WebView kadang tampil sebelum NanoHTTPD siap.
 async function syncStateToLocalServer() {
   saveJson('cafe_brand', cafeBrand);
   saveJson('cafe_menus', menus);
   const payload = JSON.stringify({ shop: cafeBrand, menus });
-  try {
-    await fetch('http://127.0.0.1:8080/api/sync-state', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: payload
-    });
-  } catch (e) {
-    // Fallback if opened outside APK
+  let lastError;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      await localRequest('/api/sync-state', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload
+      });
+      $('serverBadge').textContent = '🟢 Server lokal aktif • menu tersinkron';
+      return true;
+    } catch (e) {
+      lastError = e;
+      await new Promise(resolve => setTimeout(resolve, 700 * (attempt + 1)));
+    }
   }
+  $('serverBadge').textContent = '🔴 Server lokal belum tersambung';
+  console.warn('Sinkron menu gagal:', lastError);
+  return false;
+}
+
+async function refreshLocalNetworkIp() {
+  try {
+    const response = await localRequest('/api/network');
+    const data = await response.json();
+    if (data.ip && data.ip !== '127.0.0.1') {
+      const input = $('localIpInput');
+      const current = (input.value || '').trim();
+      // Isi otomatis hanya jika kosong atau masih memakai IP contoh bawaan.
+      if (!current || current === '192.168.1.10' || current === '127.0.0.1') {
+        netConfig.localIp = data.ip;
+        input.value = data.ip;
+        saveJson('cafe_net', netConfig);
+      }
+      renderQrCards();
+      return data.ip;
+    }
+  } catch (e) { console.warn('Deteksi IP server gagal:', e); }
+  return null;
 }
 
 // Pull incoming table orders from embedded NanoHTTPD local server
 async function pullOrdersFromLocalServer(silent = false) {
   try {
-    const res = await fetch('http://127.0.0.1:8080/api/orders', { cache: 'no-store' });
+    const res = await localRequest('/api/orders');
     if (res.ok) {
       const serverOrders = await res.json();
       if (Array.isArray(serverOrders)) {
@@ -111,7 +155,7 @@ async function pullOrdersFromLocalServer(silent = false) {
 async function updateOrderOnServer(order) {
   saveJson('cafe_orders', orders);
   try {
-    await fetch('http://127.0.0.1:8080/api/order-status', {
+    await localRequest('/api/order-status', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: order.id, status: order.status, paid: !!order.paid })
@@ -389,15 +433,15 @@ $('submitPosOrderBtn').onclick = async () => {
 
 // QR Table Generator
 function renderQrCards() {
-  $('localIpInput').value = netConfig.localIp || '192.168.1.10';
+  $('localIpInput').value = netConfig.localIp || ''; 
   $('tableCountInput').value = netConfig.tableCount || 8;
-  const ip = (netConfig.localIp || '192.168.1.10').trim();
+  const ip = (netConfig.localIp || '').trim() || '127.0.0.1';
   const count = Math.max(1, Math.min(50, Number(netConfig.tableCount) || 8));
   const cards = [];
   for (let i = 1; i <= count; i++) {
     const mejaLabel = `Meja ${String(i).padStart(2, '0')}`;
     const url = `http://${ip}:8080/meja/${i}?meja=${encodeURIComponent(mejaLabel)}`;
-    const qrImg = `/api/qr?text=${encodeURIComponent(url)}`;
+    const qrImg = `${LOCAL_SERVER}/api/qr?text=${encodeURIComponent(url)}`;
     cards.push(`
       <div class="qr-card">
         <div style="font-weight:800;color:var(--coffee);margin-bottom:6px;">🪑 ${mejaLabel}</div>
@@ -417,7 +461,8 @@ function renderQrCards() {
 }
 
 $('saveNetworkBtn').onclick = () => {
-  netConfig.localIp = $('localIpInput').value.trim() || '192.168.1.10';
+  netConfig.localIp = $('localIpInput').value.trim();
+  if (!netConfig.localIp) return notify('Isi IP Wi-Fi tablet Owner terlebih dahulu.');
   netConfig.tableCount = Math.max(1, Number($('tableCountInput').value) || 8);
   saveJson('cafe_net', netConfig);
   renderQrCards();
@@ -425,7 +470,8 @@ $('saveNetworkBtn').onclick = () => {
 };
 
 $('openLocalPreviewBtn').onclick = () => {
-  const ip = ($('localIpInput').value || netConfig.localIp || '127.0.0.1').trim();
+  const ip = ($('localIpInput').value || netConfig.localIp || '').trim();
+  if (!ip) return notify('IP Wi-Fi tablet belum terdeteksi. Pastikan server aktif.');
   window.open(`http://${ip}:8080/meja/1?meja=Meja%2001`, '_blank');
 };
 
@@ -592,8 +638,9 @@ renderPosMenu();
 renderPosCart();
 renderQrCards();
 renderOrders();
-syncStateToLocalServer();
+refreshLocalNetworkIp().then(() => syncStateToLocalServer());
 pullOrdersFromLocalServer(true);
+setTimeout(() => { syncStateToLocalServer(); pullOrdersFromLocalServer(true); }, 1800);
 
 setInterval(() => {
   if ($('autoRefreshCheck').checked) {
