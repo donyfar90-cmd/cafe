@@ -54,7 +54,6 @@
     .order-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 
     .btn-primary { width: 100%; background: var(--primary); color: #fff; border: none; padding: 12px; border-radius: 12px; font-weight: 800; font-size: 14px; cursor: pointer; }
-    .btn-accent { width: 100%; background: var(--accent); color: #fff; border: none; padding: 12px; border-radius: 12px; font-weight: 800; font-size: 14px; cursor: pointer; }
     .btn-green { background: var(--green); color: #fff; border: none; padding: 10px; border-radius: 10px; font-weight: 800; font-size: 12.5px; cursor: pointer; }
     .btn-wa { background: #128c7e; color: #fff; border: none; padding: 10px; border-radius: 10px; font-weight: 800; font-size: 12.5px; cursor: pointer; }
     .btn-danger-soft { background: var(--red-bg); color: var(--red); border: none; padding: 8px 11px; border-radius: 10px; font-weight: 700; font-size: 12px; cursor: pointer; }
@@ -63,13 +62,8 @@
     .form-group label { display: block; font-size: 12.5px; font-weight: 700; margin-bottom: 4px; }
     .form-group input, .form-group select { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 11px; font-size: 13.5px; background: #fff; }
 
-    .pos-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
-    .pos-item { border: 1px solid var(--border); border-radius: 12px; padding: 10px; background: #fcfaf8; cursor: pointer; text-align: left; }
-    .menu-manage-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
-    .menu-manage-item:last-child { border-bottom: none; }
-
     .qr-box-center { display: flex; flex-direction: column; align-items: center; text-align: center; background: #fcfaf8; border: 1px solid var(--border); border-radius: 16px; padding: 14px; margin-top: 10px; }
-    .qr-box-center img { width: 190px; height: 190px; border-radius: 12px; background: #fff; padding: 8px; border: 1px solid var(--border); }
+    .qr-box-center img { width: 200px; height: 200px; border-radius: 12px; background: #fff; padding: 8px; border: 1px solid var(--border); }
 
     .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 200; }
     .modal-backdrop.open { display: flex; }
@@ -79,6 +73,46 @@
   </style>
 </head>
 <body>
+
+<script>
+window.KN = {
+  toast: function(msg) {
+    var t = document.getElementById('toast');
+    if (!t) return;
+    t.textContent = msg;
+    t.style.display = 'block';
+    clearTimeout(window.__knToastTimer);
+    window.__knToastTimer = setTimeout(function() { t.style.display = 'none'; }, 2400);
+  },
+  tab: function(tabId, el) {
+    var btns = document.querySelectorAll('.nav-btn');
+    for (var i = 0; i < btns.length; i++) btns[i].classList.remove('active');
+    var panels = document.querySelectorAll('.tab-panel');
+    for (var j = 0; j < panels.length; j++) panels[j].classList.remove('active');
+    if (el) el.classList.add('active');
+    else {
+      var b = document.querySelector('.nav-btn[data-tab="' + tabId + '"]');
+      if (b) b.classList.add('active');
+    }
+    var p = document.getElementById(tabId);
+    if (p) p.classList.add('active');
+    if (tabId === 'tabQr' && typeof window.KN_updateQr === 'function') window.KN_updateQr();
+  },
+  openIp: function() {
+    var m = document.getElementById('modalIpQr');
+    if (m) m.classList.add('open');
+    if (typeof window.KN_fillIpModal === 'function') window.KN_fillIpModal();
+  },
+  closeIp: function() {
+    var m = document.getElementById('modalIpQr');
+    if (m) m.classList.remove('open');
+  },
+  closeReceipt: function() {
+    var m = document.getElementById('modalReceipt');
+    if (m) m.classList.remove('open');
+  }
+};
+</script>
 
 <div id="toast" class="toast"></div>
 
@@ -92,7 +126,7 @@
 
 <section class="conn-card">
   <div class="status-stack">
-    <span class="status-pill online" id="serverStatusPill">🟢 <span id="serverStatusText">Owner + Kasir + Web Lokal :8080</span></span>
+    <span class="status-pill online" id="serverStatusPill">🟢 <span id="serverStatusText">Online • Owner + Kasir + Web Lokal :8080</span></span>
     <span class="cust-pill" id="customerStatusPill">📱 <span id="customerConnText">Customer: Siap Terhubung</span></span>
   </div>
   <div class="conn-meta">
@@ -100,9 +134,9 @@
     <span>Sync Terakhir: <strong id="lastSyncTime">-</strong></span>
   </div>
   <div class="quick-actions">
-    <button type="button" class="btn-outline" id="btnCheckNow">🔄 Cek Pesanan Meja</button>
-    <button type="button" class="btn-outline" id="btnOpenIpModal">🌐 Atur IP & Link QR Customer</button>
-    <button type="button" class="btn-outline" id="btnOpenCustomerPreview">📲 Buka Web Customer</button>
+    <button type="button" class="btn-outline" id="btnCheckNow" onclick="window.KN.tab('tabOrders'); if (window.KN_syncNow) window.KN_syncNow(true);">🔄 Cek Pesanan Meja</button>
+    <button type="button" class="btn-outline" id="btnOpenIpModal" onclick="window.KN.openIp()">🌐 Atur IP & Link QR Customer</button>
+    <button type="button" class="btn-outline" id="btnOpenCustomerPreview" onclick="if (window.KN_openCustomerMenu) window.KN_openCustomerMenu();">📲 Buka Web Customer</button>
   </div>
 </section>
 
@@ -118,12 +152,8 @@
 </section>
 
 <nav class="nav-tabs" id="mainNavTabs">
-  <button type="button" class="nav-btn active" data-tab="tabOrders">🛎️ Pesanan Meja (<span id="tabOrderBadge">0</span>)</button>
-  <button type="button" class="nav-btn" data-tab="tabQr">📷 QR Meja Customer</button>
-  <button type="button" class="nav-btn" data-tab="tabPos">🧾 Kasir Langsung</button>
-  <button type="button" class="nav-btn" data-tab="tabMenu">📋 Kelola Menu Kafe</button>
-  <button type="button" class="nav-btn" data-tab="tabBrand">🎨 Logo & Nama Kafe</button>
-  <button type="button" class="nav-btn" data-tab="tabHistory">📊 Riwayat & Omzet</button>
+  <button type="button" class="nav-btn active" data-tab="tabOrders" onclick="window.KN.tab('tabOrders', this)">🛎️ Pesanan Meja (<span id="tabOrderBadge">0</span>)</button>
+  <button type="button" class="nav-btn" data-tab="tabQr" onclick="window.KN.tab('tabQr', this)">📷 QR Meja (Scan Menu)</button>
 </nav>
 
 <section class="tab-panel active" id="tabOrders">
@@ -139,20 +169,11 @@
 
 <section class="tab-panel" id="tabQr">
   <div class="panel-card">
-    <h2 class="panel-title">📷 Kode QR Meja Pelanggan</h2>
-    <p class="panel-desc">Ketika pelanggan scan QR di meja, browser langsung membuka halaman menu <b>Kafe Nusantara</b> dengan nomor meja & IP kasir terisi otomatis.</p>
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-      <div class="form-group">
-        <label for="qrTableSelect">Nomor Meja</label>
-        <select id="qrTableSelect"></select>
-      </div>
-      <div class="form-group">
-        <label for="qrTargetMode">Tujuan Link QR</label>
-        <select id="qrTargetMode">
-          <option value="github">Web GitHub Pages (donyfar90-cmd.github.io/cafe)</option>
-          <option value="lan">Web Lokal Wi-Fi Kasir (:8080)</option>
-        </select>
-      </div>
+    <h2 class="panel-title">📷 Kode QR Meja (Langsung ke Web Menu)</h2>
+    <p class="panel-desc">Scan kode QR meja untuk langsung membuka halaman web menu pelanggan sesuai nomor meja dan IP server kasir.</p>
+    <div class="form-group">
+      <label for="qrTableSelect">Pilih Nomor Meja</label>
+      <select id="qrTableSelect" onchange="if (window.KN_updateQr) window.KN_updateQr();"></select>
     </div>
     <div class="qr-box-center">
       <img id="qrCodeImg" alt="QR Code Meja" />
@@ -160,117 +181,24 @@
       <div style="font-size:11.5px; color:var(--muted); word-break:break-all; margin-top:4px; font-family:monospace;" id="qrFullUrlText"></div>
     </div>
     <div class="order-actions" style="margin-top:12px;">
-      <button type="button" class="btn-primary" id="btnCopyTableQrUrl">📋 Salin Link QR</button>
-      <button type="button" class="btn-outline" id="btnTestTableQrUrl">🔗 Buka Link Meja</button>
+      <button type="button" class="btn-primary" onclick="if (window.KN_copyQrUrl) window.KN_copyQrUrl();">📋 Salin Link QR</button>
+      <button type="button" class="btn-outline" onclick="if (window.KN_openCustomerMenu) window.KN_openCustomerMenu();">🔗 Buka Web Menu</button>
     </div>
-  </div>
-</section>
-
-<section class="tab-panel" id="tabPos">
-  <div class="panel-card">
-    <h2 class="panel-title">🧾 Kasir Langsung</h2>
-    <div class="pos-grid" id="posMenuGrid"></div>
-    <div style="border-top:1px solid var(--border); padding-top:10px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-        <strong>Keranjang Kasir</strong>
-        <button type="button" class="btn-danger-soft" id="btnClearPosCart">Kosongkan</button>
-      </div>
-      <div id="posCartList" style="font-size:13px; margin-bottom:10px;"></div>
-      <div class="form-group">
-        <label for="posTableInput">Meja / Keterangan</label>
-        <input type="text" id="posTableInput" value="Takeaway / Kasir" />
-      </div>
-      <div class="form-group">
-        <label for="posPayAmount">Uang Bayar Tunai (Rp)</label>
-        <input type="number" id="posPayAmount" placeholder="Contoh: 50000" />
-      </div>
-      <button type="button" class="btn-accent" id="btnCheckoutPos">Proses Bayar & Cetak Nota (Rp 0)</button>
-    </div>
-  </div>
-</section>
-
-<section class="tab-panel" id="tabMenu">
-  <div class="panel-card">
-    <h2 class="panel-title">➕ Tambah Menu Baru</h2>
-    <div class="form-group">
-      <label for="newMenuName">Nama Menu *</label>
-      <input type="text" id="newMenuName" placeholder="Contoh: Es Kopi Pandan" />
-    </div>
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-      <div class="form-group">
-        <label for="newMenuCat">Kategori</label>
-        <select id="newMenuCat">
-          <option value="Kopi">Kopi</option>
-          <option value="Non-Kopi">Non-Kopi</option>
-          <option value="Makanan">Makanan</option>
-          <option value="Snack">Snack</option>
-        </select>
-      </div>
-      <div class="form-group">
-        <label for="newMenuPrice">Harga (Rp) *</label>
-        <input type="number" id="newMenuPrice" placeholder="22000" />
-      </div>
-    </div>
-    <div class="form-group">
-      <label for="newMenuDesc">Deskripsi</label>
-      <input type="text" id="newMenuDesc" placeholder="Deskripsi singkat menu" />
-    </div>
-    <button type="button" class="btn-primary" id="btnAddMenu">Simpan Menu</button>
-  </div>
-  <div class="panel-card">
-    <h2 class="panel-title">📋 Daftar Menu Aktif</h2>
-    <div id="manageMenuList"></div>
-  </div>
-</section>
-
-<section class="tab-panel" id="tabBrand">
-  <div class="panel-card">
-    <h2 class="panel-title">🎨 Logo & Nama Kafe</h2>
-    <div class="form-group">
-      <label for="brandNameInput">Nama Kafe *</label>
-      <input type="text" id="brandNameInput" value="Kafe Nusantara" />
-    </div>
-    <div class="form-group">
-      <label for="brandSubInput">Subjudul / Alamat Kafe</label>
-      <input type="text" id="brandSubInput" value="Sistem Kasir Kafe, QR Meja Web Lokal & Nota" />
-    </div>
-    <div class="form-group">
-      <label for="brandEmojiInput">Ikon Emoji</label>
-      <input type="text" id="brandEmojiInput" value="☕" maxlength="4" />
-    </div>
-    <div class="form-group">
-      <label for="brandLogoFile">Upload Logo Gambar</label>
-      <input type="file" id="brandLogoFile" accept="image/*" />
-    </div>
-    <div style="display:flex; gap:8px;">
-      <button type="button" class="btn-primary" id="btnSaveBrand">Simpan Pengaturan</button>
-      <button type="button" class="btn-outline" id="btnResetBrandLogo">Reset Logo</button>
-    </div>
-  </div>
-</section>
-
-<section class="tab-panel" id="tabHistory">
-  <div class="panel-card">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-      <h2 class="panel-title" style="margin:0;">📊 Riwayat & Omzet</h2>
-      <button type="button" class="btn-danger-soft" id="btnResetHistory">Reset Hari Ini</button>
-    </div>
-    <div id="historyList"></div>
   </div>
 </section>
 
 <div class="modal-backdrop" id="modalIpQr">
   <div class="modal-box">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-      <h3 style="margin:0;">🌐 Atur IP Wi-Fi Kasir (:8080)</h3>
-      <button type="button" class="btn-outline" id="btnCloseIpModal">✕</button>
+      <h3 style="margin:0;">🌐 Atur IP Server & Link QR</h3>
+      <button type="button" class="btn-outline" onclick="window.KN.closeIp()">✕</button>
     </div>
     <div class="form-group">
-      <label for="inputLanIp">IP Wi-Fi HP Kasir (tanpa 127.0.0.1, contoh: 192.168.1.25:8080)</label>
-      <input type="text" id="inputLanIp" placeholder="192.168.1.25:8080" />
+      <label for="inputLanIp">IP Server LAN (:8080)</label>
+      <input type="text" id="inputLanIp" placeholder="192.168.1.10:8080" oninput="if (window.KN_previewIp) window.KN_previewIp();" />
     </div>
     <div style="background:#f6efe9; padding:10px; border-radius:10px; font-size:12px; word-break:break-all; font-family:monospace; margin-bottom:10px;" id="qrUrlPreview"></div>
-    <button type="button" class="btn-primary" id="btnSaveIpAndCopy">Simpan IP & Salin Link QR</button>
+    <button type="button" class="btn-primary" onclick="if (window.KN_saveIpQr) window.KN_saveIpQr();">Simpan IP & Salin Link QR</button>
   </div>
 </div>
 
@@ -278,420 +206,248 @@
   <div class="modal-box">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
       <h3 style="margin:0;">🧾 Nota Transaksi</h3>
-      <button type="button" class="btn-outline" id="btnCloseReceipt">✕</button>
+      <button type="button" class="btn-outline" onclick="window.KN.closeReceipt()">✕</button>
     </div>
     <div class="receipt-paper" id="receiptContent"></div>
     <div class="order-actions" style="margin-top:12px;">
-      <button type="button" class="btn-green" id="btnPrintReceipt">🖨️ Cetak</button>
-      <button type="button" class="btn-wa" id="btnShareWaReceipt">📲 WhatsApp</button>
+      <button type="button" class="btn-green" onclick="window.print()">🖨️ Cetak</button>
+      <button type="button" class="btn-wa" onclick="if (window.KN_shareWa) window.KN_shareWa();">📲 WhatsApp</button>
     </div>
   </div>
 </div>
 
 <script>
 (function() {
-  const GITHUB_MENU_URL = 'https://donyfar90-cmd.github.io/cafe/customer.html';
-  const DEFAULT_MENU = [
-    { id: 'm1', name: 'Kopi Susu Gula Aren', cat: 'Kopi', price: 20000, icon: '🥤', desc: 'Espresso house blend dengan susu segar & gula aren organik.', available: true },
-    { id: 'm2', name: 'Caffe Latte', cat: 'Kopi', price: 22000, icon: '☕', desc: 'Espresso arabika dengan steamed milk lembut.', available: true },
-    { id: 'm3', name: 'Americano Iced', cat: 'Kopi', price: 18000, icon: '🧊', desc: 'Double shot espresso disajikan dingin.', available: true },
-    { id: 'm4', name: 'Matcha Latte Creamy', cat: 'Non-Kopi', price: 23000, icon: '🍵', desc: 'Pure Uji Matcha dengan susu creamy.', available: true },
-    { id: 'm5', name: 'Cokelat Belgia Klasik', cat: 'Non-Kopi', price: 22000, icon: '🍫', desc: 'Dark chocolate premium.', available: true },
-    { id: 'm6', name: 'Lychee Tea Segar', cat: 'Non-Kopi', price: 17000, icon: '🍹', desc: 'Teh melati dingin dengan buah leci.', available: true },
-    { id: 'm7', name: 'Nasi Goreng Nusantara', cat: 'Makanan', price: 28000, icon: '🍛', desc: 'Nasi goreng bumbu rempah khas.', available: true },
-    { id: 'm8', name: 'Rice Bowl Ayam Sambal Matah', cat: 'Makanan', price: 26000, icon: '🍚', desc: 'Ayam crispy sambal matah hangat.', available: true },
-    { id: 'm9', name: 'Croissant Butter', cat: 'Snack', price: 18000, icon: '🥐', desc: 'Croissant renyah berlapis mentega.', available: true },
-    { id: 'm10', name: 'Kentang Goreng & Sosis', cat: 'Snack', price: 20000, icon: '🍟', desc: 'Kentang goreng renyah & sosis panggang.', available: true }
-  ];
+  var MENU_WEB_BASE = 'https://donyfar90-cmd.github.io/cafe/customer.html';
+  var orders = [];
+  var lanHost = '192.168.1.10:8080';
+  var lastReceiptText = '';
+  var activeTables = {};
 
-  function safeLoad(key, fb) { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fb; } catch (e) { return fb; } }
-  function safeSave(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
+  try {
+    var savedOrders = localStorage.getItem('kn_shared_orders');
+    if (savedOrders) orders = JSON.parse(savedOrders) || [];
+    var savedHost = localStorage.getItem('kn_lan_host');
+    if (savedHost) lanHost = savedHost;
+  } catch (e) {}
 
-  let menuList = safeLoad('kn_menu_list', null) || DEFAULT_MENU;
-  let orders = safeLoad('kn_shared_orders', []);
-  let brand = safeLoad('kn_brand', null) || { name: 'Kafe Nusantara', sub: 'Sistem Kasir Kafe, QR Meja Web Lokal & Nota', emoji: '☕', logoData: '' };
-  let lanHost = localStorage.getItem('kn_lan_host') || '192.168.1.10:8080';
-  let posCart = [];
-  let lastReceiptText = '';
-  let connectedCustomers = new Set();
-
-  let bc = null;
+  var bc = null;
   try { if ('BroadcastChannel' in window) bc = new BroadcastChannel('kafe_nusantara_lan'); } catch (e) {}
 
-  function showToast(msg) {
-    const t = document.getElementById('toast');
-    t.textContent = msg; t.style.display = 'block';
-    clearTimeout(window._tTimer);
-    window._tTimer = setTimeout(() => { t.style.display = 'none'; }, 2400);
+  function cleanHost(h) {
+    return String(h || '192.168.1.10:8080').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
   }
-  function formatRp(n) { return 'Rp ' + (Number(n) || 0).toLocaleString('id-ID'); }
-  function cleanHost(h) { return String(h || '192.168.1.10:8080').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, ''); }
-  function getServerBaseUrl() { return 'http://' + cleanHost(lanHost); }
-
-  function buildCustomerQrUrl(tableCode) {
-    const h = cleanHost(lanHost);
-    const mode = document.getElementById('qrTargetMode').value;
-    if (mode === 'lan') {
-      return `http://${h}/customer.html?meja=${encodeURIComponent(tableCode)}&server=http://${encodeURIComponent(h)}`;
-    }
-    return `${GITHUB_MENU_URL}?meja=${encodeURIComponent(tableCode)}&server=http://${encodeURIComponent(h)}`;
+  function formatRp(n) {
+    return 'Rp ' + (Number(n) || 0).toLocaleString('id-ID');
   }
 
-  function renderQrCard() {
-    const tCode = document.getElementById('qrTableSelect').value || '01';
-    const url = buildCustomerQrUrl(tCode);
-    document.getElementById('qrTableLabel').textContent = `Meja ${tCode}`;
-    document.getElementById('qrFullUrlText').textContent = url;
-    document.getElementById('qrCodeImg').src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(url)}`;
+  function buildQrLink(tableNum) {
+    var h = cleanHost(lanHost);
+    return MENU_WEB_BASE + '?meja=' + encodeURIComponent(tableNum || '01') + '&server=http://' + encodeURIComponent(h);
   }
 
-  // Populate table select 01..12
-  const qrSel = document.getElementById('qrTableSelect');
-  for (let i = 1; i <= 12; i++) {
-    const v = String(i).padStart(2, '0');
-    const op = document.createElement('option');
-    op.value = v; op.textContent = `Meja ${v}`;
-    qrSel.appendChild(op);
-  }
-  qrSel.addEventListener('change', renderQrCard);
-  document.getElementById('qrTargetMode').addEventListener('change', renderQrCard);
-  document.getElementById('btnCopyTableQrUrl').addEventListener('click', () => {
-    const u = document.getElementById('qrFullUrlText').textContent;
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(u).catch(() => {});
-    showToast('✅ Link QR Meja disalin');
-  });
-  document.getElementById('btnTestTableQrUrl').addEventListener('click', () => {
-    window.open(document.getElementById('qrFullUrlText').textContent, '_blank');
-  });
+  window.KN_updateQr = function() {
+    var sel = document.getElementById('qrTableSelect');
+    var code = sel ? (sel.value || '01') : '01';
+    var url = buildQrLink(code);
+    var lbl = document.getElementById('qrTableLabel');
+    var txt = document.getElementById('qrFullUrlText');
+    var img = document.getElementById('qrCodeImg');
+    if (lbl) lbl.textContent = 'Meja ' + code;
+    if (txt) txt.textContent = url;
+    if (img) img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' + encodeURIComponent(url);
+  };
 
-  function renderBrand() {
-    document.getElementById('headerCafeName').textContent = brand.name;
-    document.getElementById('headerCafeSub').textContent = brand.sub;
-    document.getElementById('brandNameInput').value = brand.name;
-    document.getElementById('brandSubInput').value = brand.sub;
-    document.getElementById('brandEmojiInput').value = brand.emoji || '☕';
-    const box = document.getElementById('headerLogoBox');
-    box.innerHTML = brand.logoData ? `<img src="${brand.logoData}" alt="Logo" />` : (brand.emoji || '☕');
-    document.getElementById('displayServerIp').textContent = cleanHost(lanHost);
-    renderQrCard();
-  }
+  window.KN_copyQrUrl = function() {
+    var sel = document.getElementById('qrTableSelect');
+    var url = buildQrLink(sel ? sel.value : '01');
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).catch(function(){});
+    window.KN.toast('Link QR Meja disalin');
+  };
 
-  document.getElementById('mainNavTabs').addEventListener('click', (e) => {
-    const btn = e.target.closest('.nav-btn');
-    if (!btn) return;
-    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-    btn.classList.add('active');
-    const panel = document.getElementById(btn.getAttribute('data-tab'));
-    if (panel) panel.classList.add('active');
-    if (btn.getAttribute('data-tab') === 'tabQr') renderQrCard();
-  });
+  window.KN_openCustomerMenu = function() {
+    var sel = document.getElementById('qrTableSelect');
+    window.open(buildQrLink(sel ? sel.value : '01'), '_blank');
+  };
 
-  function renderOrdersAndStats() {
-    const active = orders.filter(o => o.status !== 'Selesai' && o.status !== 'Dibatalkan');
-    const done = orders.filter(o => o.status === 'Selesai');
-    const revenue = done.reduce((s, o) => s + (Number(o.total) || 0), 0);
-    document.getElementById('statActiveCount').textContent = active.length;
-    document.getElementById('tabOrderBadge').textContent = active.length;
-    document.getElementById('statTodayRevenue').textContent = formatRp(revenue);
+  window.KN_fillIpModal = function() {
+    var inp = document.getElementById('inputLanIp');
+    if (inp) inp.value = cleanHost(lanHost);
+    window.KN_previewIp();
+  };
 
-    const list = document.getElementById('incomingOrdersList');
-    if (active.length === 0) {
-      list.innerHTML = '<div style="padding:18px 4px; color:var(--muted); font-size:13px;">Belum ada pesanan meja aktif. Menunggu scan QR pelanggan...</div>';
-    } else {
-      list.innerHTML = active.map(o => `
-        <div class="order-card">
-          <div class="order-head">
-            <span>🪑 ${o.table} • ${o.customer || 'Pelanggan'}</span>
-            <span style="font-size:12px; color:var(--muted);">${o.createdAt || ''}</span>
-          </div>
-          <div class="order-items">
-            ${(o.items || []).map(i => `<div>• <b>${i.qty}x ${i.name}</b> (${formatRp(i.price * i.qty)})${i.note ? ' — <i>'+i.note+'</i>' : ''}</div>`).join('')}
-          </div>
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <strong style="color:var(--primary);">Total: ${formatRp(o.total)}</strong>
-            <button type="button" class="btn-danger-soft" data-cancel="${o.id}">Batal</button>
-          </div>
-          <div class="order-actions">
-            <button type="button" class="btn-green" data-deliver="${o.id}">🧾 Antar & Cetak Nota</button>
-            <button type="button" class="btn-wa" data-wa="${o.id}">📲 Nota WA</button>
-          </div>
-        </div>
-      `).join('');
-    }
+  window.KN_previewIp = function() {
+    var inp = document.getElementById('inputLanIp');
+    var h = cleanHost(inp ? inp.value : lanHost);
+    var prev = document.getElementById('qrUrlPreview');
+    if (prev) prev.textContent = MENU_WEB_BASE + '?meja=01&server=http://' + h;
+  };
 
-    const hist = document.getElementById('historyList');
-    hist.innerHTML = done.length === 0
-      ? '<p style="color:var(--muted); font-size:13px;">Belum ada transaksi selesai.</p>'
-      : done.map(o => `
-        <div class="order-card">
-          <div class="order-head"><span>✅ ${o.table} (${o.customer || 'Pelanggan'})</span><span>${formatRp(o.total)}</span></div>
-          <div style="font-size:12px; color:var(--muted);">${(o.items || []).map(i => `${i.qty}x ${i.name}`).join(', ')} • ${o.createdAt || ''}</div>
-        </div>
-      `).join('');
-  }
-
-  function buildReceiptText(order, paid = 0) {
-    const lines = [
-      brand.name.toUpperCase(), brand.sub, '--------------------------------',
-      `No   : ${order.id}`, `Meja : ${order.table}`, `Nama : ${order.customer || 'Pelanggan'}`,
-      `Waktu: ${order.createdAt || new Date().toLocaleTimeString('id-ID')}`, '--------------------------------'
-    ];
-    (order.items || []).forEach(i => {
-      lines.push(`${i.qty}x ${i.name} = ${formatRp(i.price * i.qty)}`);
-      if (i.note) lines.push(`  * ${i.note}`);
-    });
-    lines.push('--------------------------------');
-    lines.push(`TOTAL: ${formatRp(order.total)}`);
-    if (paid > 0) { lines.push(`BAYAR: ${formatRp(paid)}`); lines.push(`KEMBALI: ${formatRp(Math.max(0, paid - order.total))}`); }
-    lines.push('Terima kasih!');
-    return lines.join('
-');
-  }
-
-  function openReceiptModal(text) {
-    lastReceiptText = text;
-    document.getElementById('receiptContent').textContent = text;
-    document.getElementById('modalReceipt').classList.add('open');
-  }
-
-  document.getElementById('incomingOrdersList').addEventListener('click', async (e) => {
-    const delivId = e.target.getAttribute('data-deliver');
-    const cancelId = e.target.getAttribute('data-cancel');
-    const waId = e.target.getAttribute('data-wa');
-    if (delivId) {
-      const ord = orders.find(o => o.id === delivId);
-      if (ord) { ord.status = 'Selesai'; await saveAndPushState(); renderOrdersAndStats(); openReceiptModal(buildReceiptText(ord)); }
-    }
-    if (cancelId) {
-      const ord = orders.find(o => o.id === cancelId);
-      if (ord) { ord.status = 'Dibatalkan'; await saveAndPushState(); renderOrdersAndStats(); showToast('Pesanan dibatalkan'); }
-    }
-    if (waId) {
-      const ord = orders.find(o => o.id === waId);
-      if (ord) window.open(`https://wa.me/?text=${encodeURIComponent(buildReceiptText(ord))}`, '_blank');
-    }
-  });
-
-  function renderPos() {
-    document.getElementById('posMenuGrid').innerHTML = menuList.filter(m => m.available !== false).map(m => `
-      <button type="button" class="pos-item" data-pos-add="${m.id}">
-        <div style="font-weight:800; font-size:13px;">${m.icon || '☕'} ${m.name}</div>
-        <div style="font-size:12px; color:var(--primary); font-weight:700; margin-top:4px;">${formatRp(m.price)}</div>
-      </button>
-    `).join('');
-    const total = posCart.reduce((s, i) => s + i.price * i.qty, 0);
-    document.getElementById('btnCheckoutPos').textContent = `Proses Bayar & Cetak Nota (${formatRp(total)})`;
-    const box = document.getElementById('posCartList');
-    box.innerHTML = posCart.length === 0
-      ? '<div style="color:var(--muted);">Belum ada item dipilih.</div>'
-      : posCart.map(i => `<div style="display:flex; justify-content:space-between; padding:4px 0;"><span>${i.qty}x ${i.name}</span><strong>${formatRp(i.price * i.qty)}</strong></div>`).join('');
-  }
-
-  document.getElementById('posMenuGrid').addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-pos-add]');
-    if (!btn) return;
-    const item = menuList.find(m => m.id === btn.getAttribute('data-pos-add'));
-    if (!item) return;
-    const ex = posCart.find(c => c.id === item.id);
-    if (ex) ex.qty += 1; else posCart.push({ id: item.id, name: item.name, price: item.price, qty: 1, note: '' });
-    renderPos(); showToast('+ ' + item.name);
-  });
-
-  document.getElementById('btnClearPosCart').addEventListener('click', () => { posCart = []; renderPos(); });
-  document.getElementById('btnCheckoutPos').addEventListener('click', async () => {
-    if (posCart.length === 0) { showToast('Pilih menu terlebih dahulu'); return; }
-    const total = posCart.reduce((s, i) => s + i.price * i.qty, 0);
-    const paid = Number(document.getElementById('posPayAmount').value || 0);
-    const ord = {
-      id: 'POS-' + Date.now(), table: document.getElementById('posTableInput').value.trim() || 'Takeaway / Kasir',
-      customer: 'Kasir', items: JSON.parse(JSON.stringify(posCart)), total, status: 'Selesai',
-      createdAt: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
-    };
-    orders.unshift(ord); posCart = []; document.getElementById('posPayAmount').value = '';
-    await saveAndPushState(); renderPos(); renderOrdersAndStats(); openReceiptModal(buildReceiptText(ord, paid));
-  });
-
-  function renderManageMenu() {
-    document.getElementById('manageMenuList').innerHTML = menuList.map(m => `
-      <div class="menu-manage-item">
-        <div>
-          <div style="font-weight:800; font-size:13.5px;">${m.icon || '☕'} ${m.name}</div>
-          <div style="font-size:12px; color:var(--muted);">${m.cat} • ${formatRp(m.price)}</div>
-        </div>
-        <div style="display:flex; gap:6px;">
-          <button type="button" class="btn-outline" data-toggle-menu="${m.id}">${m.available !== false ? '✅ Aktif' : '⛔ Habis'}</button>
-          <button type="button" class="btn-danger-soft" data-del-menu="${m.id}">Hapus</button>
-        </div>
-      </div>
-    `).join('');
-  }
-
-  document.getElementById('btnAddMenu').addEventListener('click', async () => {
-    const name = document.getElementById('newMenuName').value.trim();
-    const cat = document.getElementById('newMenuCat').value;
-    const price = Number(document.getElementById('newMenuPrice').value || 0);
-    const desc = document.getElementById('newMenuDesc').value.trim() || 'Menu ' + brand.name;
-    if (!name || price <= 0) { showToast('Isi nama menu dan harga'); return; }
-    const icons = { 'Kopi': '☕', 'Non-Kopi': '🍵', 'Makanan': '🍛', 'Snack': '🥐' };
-    menuList.push({ id: 'm-' + Date.now(), name, cat, price, icon: icons[cat] || '☕', desc, available: true });
-    document.getElementById('newMenuName').value = ''; document.getElementById('newMenuPrice').value = ''; document.getElementById('newMenuDesc').value = '';
-    await saveAndPushState(); renderManageMenu(); renderPos(); showToast('✅ Menu ditambahkan');
-  });
-
-  document.getElementById('manageMenuList').addEventListener('click', async (e) => {
-    const togId = e.target.getAttribute('data-toggle-menu');
-    const delId = e.target.getAttribute('data-del-menu');
-    if (togId) {
-      const m = menuList.find(x => x.id === togId);
-      if (m) { m.available = m.available === false ? true : false; await saveAndPushState(); renderManageMenu(); renderPos(); }
-    }
-    if (delId) {
-      menuList = menuList.filter(x => x.id !== delId);
-      await saveAndPushState(); renderManageMenu(); renderPos(); showToast('Menu dihapus');
-    }
-  });
-
-  document.getElementById('brandLogoFile').addEventListener('change', (e) => {
-    const f = e.target.files[0]; if (!f) return;
-    const r = new FileReader(); r.onload = () => { brand.logoData = r.result; renderBrand(); }; r.readAsDataURL(f);
-  });
-  document.getElementById('btnResetBrandLogo').addEventListener('click', async () => {
-    brand.logoData = ''; brand.emoji = '☕'; document.getElementById('brandLogoFile').value = '';
-    await saveAndPushState(); renderBrand(); showToast('Logo direset');
-  });
-  document.getElementById('btnSaveBrand').addEventListener('click', async () => {
-    brand.name = document.getElementById('brandNameInput').value.trim() || 'Kafe Nusantara';
-    brand.sub = document.getElementById('brandSubInput').value.trim() || 'Sistem Kasir Kafe';
-    brand.emoji = document.getElementById('brandEmojiInput').value.trim() || '☕';
-    await saveAndPushState(); renderBrand(); showToast('✅ Pengaturan kafe disimpan');
-  });
-  document.getElementById('btnResetHistory').addEventListener('click', async () => {
-    orders = orders.filter(o => o.status !== 'Selesai');
-    await saveAndPushState(); renderOrdersAndStats(); showToast('Riwayat direset');
-  });
-
-  async function saveAndPushState() {
-    safeSave('kn_shared_orders', orders);
-    safeSave('kn_menu_list', menuList);
-    safeSave('kn_brand', brand);
-    if (bc) { try { bc.postMessage({ type: 'KASIR_STATE_SYNC', orders, menuList, brand }); } catch (e) {} }
-    try {
-      await fetch(`${getServerBaseUrl()}/api/sync-state`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ shop: brand, menus: menuList })
-      });
-    } catch (e) {}
-  }
-
-  async function syncFromNetwork(manual = false) {
-    const pill = document.getElementById('serverStatusPill');
-    const txt = document.getElementById('serverStatusText');
-    const custTxt = document.getElementById('customerConnText');
-    const base = getServerBaseUrl();
-
-    const localOrders = safeLoad('kn_shared_orders', []);
-    localOrders.forEach(lo => { if (!orders.some(o => o.id === lo.id)) orders.unshift(lo); });
-
-    let serverOk = false;
-    try {
-      const ctrl = new AbortController();
-      const tm = setTimeout(() => ctrl.abort(), 2000);
-      const res = await fetch(`${base}/api/orders`, { signal: ctrl.signal });
-      clearTimeout(tm);
-      if (res.ok) {
-        serverOk = true;
-        const data = await res.json();
-        if (Array.isArray(data)) {
-          data.forEach(ro => {
-            const idx = orders.findIndex(o => o.id === ro.id);
-            if (idx === -1) orders.unshift(ro);
-          });
-        }
-      }
-    } catch (e) {}
-
-    if (serverOk) {
-      pill.className = 'status-pill online';
-      txt.textContent = 'Online • Owner + Kasir + Web Lokal :8080';
-      custTxt.textContent = connectedCustomers.size > 0 ? `Customer Terhubung: ${connectedCustomers.size} Meja` : 'Customer: Siap Scan QR Wi-Fi';
-    } else {
-      pill.className = 'status-pill online';
-      txt.textContent = 'Owner + Kasir + Web Lokal :8080';
-      custTxt.textContent = connectedCustomers.size > 0 ? `Customer Terhubung: ${connectedCustomers.size} Meja` : 'Customer: Siap Terhubung';
-    }
-
-    document.getElementById('lastSyncTime').textContent = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    safeSave('kn_shared_orders', orders);
-    renderOrdersAndStats();
-    if (manual) showToast('Sinkronisasi diperbarui');
-  }
-
-  function updateQrPreview() {
-    const h = cleanHost(document.getElementById('inputLanIp').value);
-    document.getElementById('qrUrlPreview').textContent = `${GITHUB_MENU_URL}?meja=01&server=http://${h}`;
-  }
-
-  document.getElementById('btnCheckNow').addEventListener('click', () => {
-    const t = document.querySelector('.nav-btn[data-tab="tabOrders"]');
-    if (t) t.click();
-    syncFromNetwork(true);
-  });
-  document.getElementById('btnOpenIpModal').addEventListener('click', () => {
-    document.getElementById('inputLanIp').value = cleanHost(lanHost);
-    updateQrPreview();
-    document.getElementById('modalIpQr').classList.add('open');
-  });
-  document.getElementById('inputLanIp').addEventListener('input', updateQrPreview);
-  document.getElementById('btnCloseIpModal').addEventListener('click', () => document.getElementById('modalIpQr').classList.remove('open'));
-  document.getElementById('btnSaveIpAndCopy').addEventListener('click', () => {
-    const val = cleanHost(document.getElementById('inputLanIp').value);
+  window.KN_saveIpQr = function() {
+    var inp = document.getElementById('inputLanIp');
+    var val = cleanHost(inp ? inp.value : lanHost);
     if (!val) return;
     lanHost = val;
     try { localStorage.setItem('kn_lan_host', lanHost); } catch (e) {}
-    renderBrand();
-    const link = buildCustomerQrUrl(document.getElementById('qrTableSelect').value || '01');
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).catch(() => {});
-    document.getElementById('modalIpQr').classList.remove('open');
-    showToast('✅ IP Kasir disimpan & Link QR disalin');
-    syncFromNetwork(false);
-  });
+    var dIp = document.getElementById('displayServerIp');
+    if (dIp) dIp.textContent = lanHost;
+    window.KN_updateQr();
+    window.KN_copyQrUrl();
+    window.KN.closeIp();
+    window.KN.toast('IP & Link QR disimpan');
+    window.KN_syncNow(false);
+  };
 
-  document.getElementById('btnOpenCustomerPreview').addEventListener('click', () => {
-    const t = document.getElementById('qrTableSelect').value || '01';
-    window.open(buildCustomerQrUrl(t), '_blank');
-  });
+  function renderOrders() {
+    var active = orders.filter(function(o) { return o.status !== 'Selesai' && o.status !== 'Dibatalkan'; });
+    var done = orders.filter(function(o) { return o.status === 'Selesai'; });
+    var rev = done.reduce(function(sum, o) { return sum + (Number(o.total) || 0); }, 0);
 
-  document.getElementById('btnCloseReceipt').addEventListener('click', () => document.getElementById('modalReceipt').classList.remove('open'));
-  document.getElementById('btnPrintReceipt').addEventListener('click', () => window.print());
-  document.getElementById('btnShareWaReceipt').addEventListener('click', () => window.open(`https://wa.me/?text=${encodeURIComponent(lastReceiptText)}`, '_blank'));
+    var sc = document.getElementById('statActiveCount');
+    var tb = document.getElementById('tabOrderBadge');
+    var sr = document.getElementById('statTodayRevenue');
+    if (sc) sc.textContent = active.length;
+    if (tb) tb.textContent = active.length;
+    if (sr) sr.textContent = formatRp(rev);
+
+    var custEl = document.getElementById('customerConnText');
+    var now = Date.now();
+    var countMeja = 0;
+    Object.keys(activeTables).forEach(function(k) { if (now - activeTables[k] < 15000) countMeja++; });
+    if (custEl) {
+      custEl.textContent = countMeja > 0 ? ('Customer Terhubung: ' + countMeja + ' Meja') : 'Customer: Siap Terhubung';
+    }
+
+    var box = document.getElementById('incomingOrdersList');
+    if (!box) return;
+    if (active.length === 0) {
+      box.innerHTML = '<div style="padding:16px 4px; color:var(--muted); font-size:13px;">Belum ada pesanan meja aktif. Menunggu scan QR pelanggan...</div>';
+      return;
+    }
+    box.innerHTML = active.map(function(o) {
+      return '<div class="order-card">' +
+        '<div class="order-head"><span>🪑 ' + (o.table || 'Meja') + ' • ' + (o.customer || 'Pelanggan') + '</span><span>' + (o.createdAt || '') + '</span></div>' +
+        '<div class="order-items">' + (o.items || []).map(function(i) { return '<div>• <b>' + i.qty + 'x ' + i.name + '</b> (' + formatRp(i.price * i.qty) + ')</div>'; }).join('') + '</div>' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;"><strong>Total: ' + formatRp(o.total) + '</strong><button type="button" class="btn-danger-soft" onclick="window.KN_cancelOrder('' + o.id + '')">Batal</button></div>' +
+        '<div class="order-actions">' +
+          '<button type="button" class="btn-green" onclick="window.KN_deliverOrder('' + o.id + '')">🧾 Antar & Cetak Nota</button>' +
+          '<button type="button" class="btn-wa" onclick="window.KN_waOrder('' + o.id + '')">📲 Nota WA</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  window.KN_deliverOrder = function(id) {
+    var ord = orders.find(function(o) { return o.id === id; });
+    if (!ord) return;
+    ord.status = 'Selesai';
+    try { localStorage.setItem('kn_shared_orders', JSON.stringify(orders)); } catch (e) {}
+    renderOrders();
+    lastReceiptText = 'KAFE NUSANTARA
+Meja: ' + ord.table + '
+Total: ' + formatRp(ord.total);
+    var rc = document.getElementById('receiptContent');
+    var rm = document.getElementById('modalReceipt');
+    if (rc) rc.textContent = lastReceiptText;
+    if (rm) rm.classList.add('open');
+  };
+
+  window.KN_cancelOrder = function(id) {
+    var ord = orders.find(function(o) { return o.id === id; });
+    if (!ord) return;
+    ord.status = 'Dibatalkan';
+    try { localStorage.setItem('kn_shared_orders', JSON.stringify(orders)); } catch (e) {}
+    renderOrders();
+    window.KN.toast('Pesanan dibatalkan');
+  };
+
+  window.KN_waOrder = function(id) {
+    var ord = orders.find(function(o) { return o.id === id; });
+    if (!ord) return;
+    var txt = 'KAFE NUSANTARA
+Meja: ' + ord.table + '
+Total: ' + formatRp(ord.total);
+    window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+  };
+
+  window.KN_shareWa = function() {
+    window.open('https://wa.me/?text=' + encodeURIComponent(lastReceiptText || 'Nota Kafe Nusantara'), '_blank');
+  };
+
+  window.KN_syncNow = function(manual) {
+    var ls = document.getElementById('lastSyncTime');
+    if (ls) ls.textContent = new Date().toTimeString().slice(0, 8);
+
+    try {
+      var latest = JSON.parse(localStorage.getItem('kn_shared_orders') || '[]');
+      if (Array.isArray(latest)) {
+        latest.forEach(function(lo) {
+          var idx = orders.findIndex(function(o) { return o.id === lo.id; });
+          if (idx === -1) orders.unshift(lo);
+          else orders[idx] = lo;
+        });
+      }
+    } catch (e) {}
+
+    var base = 'http://' + cleanHost(lanHost);
+    fetch(base + '/api/orders').then(function(r) { return r.ok ? r.json() : null; }).then(function(data) {
+      if (Array.isArray(data)) {
+        data.forEach(function(ro) {
+          var idx = orders.findIndex(function(o) { return o.id === ro.id; });
+          if (idx === -1) orders.unshift(ro);
+        });
+        try { localStorage.setItem('kn_shared_orders', JSON.stringify(orders)); } catch (e) {}
+      }
+      renderOrders();
+    }).catch(function() {
+      renderOrders();
+    });
+
+    if (manual) window.KN.toast('Sinkronisasi selesai');
+  };
 
   if (bc) {
-    bc.onmessage = (ev) => {
+    bc.onmessage = function(ev) {
       if (!ev.data) return;
       if (ev.data.type === 'CUSTOMER_HEARTBEAT') {
-        connectedCustomers.add(ev.data.table || 'Meja');
-        document.getElementById('customerConnText').textContent = `Customer Terhubung: ${connectedCustomers.size} Meja`;
+        activeTables[ev.data.table || '01'] = Date.now();
+        renderOrders();
       }
-      if (ev.data.type === 'NEW_ORDER') {
-        if (ev.data.order && !orders.some(o => o.id === ev.data.order.id)) orders.unshift(ev.data.order);
-        safeSave('kn_shared_orders', orders);
-        renderOrdersAndStats();
-        showToast('🔔 Pesanan baru dari Customer!');
+      if (ev.data.type === 'NEW_ORDER' && ev.data.order) {
+        if (!orders.some(function(o) { return o.id === ev.data.order.id; })) {
+          orders.unshift(ev.data.order);
+          try { localStorage.setItem('kn_shared_orders', JSON.stringify(orders)); } catch (e) {}
+        }
+        renderOrders();
+        window.KN.toast('Pesanan baru dari ' + (ev.data.order.table || 'Meja'));
       }
     };
   }
-  window.addEventListener('storage', (e) => {
-    if (e.key === 'kn_shared_orders') syncFromNetwork(false);
+
+  window.addEventListener('storage', function(e) {
+    if (e.key === 'kn_shared_orders') window.KN_syncNow(false);
   });
 
-  renderBrand();
-  renderManageMenu();
-  renderPos();
-  renderOrdersAndStats();
-  syncFromNetwork(false);
-  setInterval(() => {
-    if (document.getElementById('chkAutoSync').checked) syncFromNetwork(false);
+  var sel = document.getElementById('qrTableSelect');
+  if (sel && sel.options.length === 0) {
+    for (var i = 1; i <= 12; i++) {
+      var val = (i < 10 ? '0' : '') + i;
+      var op = document.createElement('option');
+      op.value = val;
+      op.textContent = 'Meja ' + val;
+      sel.appendChild(op);
+    }
+  }
+
+  var dIp = document.getElementById('displayServerIp');
+  if (dIp) dIp.textContent = cleanHost(lanHost);
+  window.KN_updateQr();
+  renderOrders();
+  window.KN_syncNow(false);
+
+  setInterval(function() {
+    var chk = document.getElementById('chkAutoSync');
+    if (!chk || chk.checked) window.KN_syncNow(false);
   }, 4000);
 })();
 </script>
