@@ -1,0 +1,6 @@
+{
+  "appId": "com.cafeku.kasir",
+  "appName": "CafeKu Kasir",
+  "webDir": "www_owner",
+  "bundledWebRuntime": false
+}

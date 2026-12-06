@@ -1,0 +1,19 @@
+{
+  "name": "cafeku-lokal",
+  "version": "2.0.0",
+  "private": true,
+  "description": "CafeKu POS dan pemesanan QR melalui server Wi-Fi lokal tanpa Firebase",
+  "scripts": {
+    "server": "node cafe-server/server.js",
+    "android:sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/core": "6.2.0",
+    "@capacitor/android": "6.2.0",
+    "express": "^4.21.2",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "6.2.0"
+  }
+}

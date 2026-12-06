@@ -1,0 +1,6 @@
+{
+  "appId": "com.kasirku.minimart.customer",
+  "appName": "KasirKu Minimart Belanja",
+  "webDir": "www_customer",
+  "bundledWebRuntime": false
+}

@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b7a52">
+  <title>KasirKu Minimart — POS & Toko Harian</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">🛒</div>
+      <div>
+        <h1 id="headerStoreName">KasirKu Minimart</h1>
+        <small id="headerStoreTagline">Sistem Kasir POS, Stok & Katalog Minimart</small>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="roleBtn" class="outline" type="button">🔐 Admin & Gudang</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="welcome">
+      <h2 id="welcomeTitle">KasirKu Minimart — Transaksi Cepat & Akurat</h2>
+      <p id="welcomeText">Scan/ketik barcode, pilih kategori produk, hitung kembalian otomatis, dan cetak struk belanja.</p>
+    </section>
+
+    <nav class="tabs" id="tabs">
+      <button class="tab active" type="button" data-tab="kasir">🧾 Kasir POS</button>
+      <button class="tab" type="button" data-tab="riwayat">📜 Riwayat Struk</button>
+      <button class="tab" type="button" data-tab="owner">🏪 Admin & Stok</button>
+    </nav>
+
+    <!-- PANEL KASIR POS -->
+    <section id="kasir" class="panel active">
+      <div class="pos-layout">
+        <div>
+          <div class="card">
+            <div class="pos-toolbar">
+              <input id="posSearch" type="search" placeholder="🔍 Cari nama barang atau scan barcode (Tekan Enter)...">
+              <button id="clearSearchBtn" class="outline" type="button">Reset</button>
+            </div>
+            <div class="cat-pills" id="posCategories">
+              <button class="cat-pill active" type="button" data-cat="Semua">Semua</button>
+              <button class="cat-pill" type="button" data-cat="Sembako">Sembako</button>
+              <button class="cat-pill" type="button" data-cat="Minuman">Minuman</button>
+              <button class="cat-pill" type="button" data-cat="Makanan Ringan">Makanan Ringan</button>
+              <button class="cat-pill" type="button" data-cat="Kebutuhan Rumah">Kebutuhan Rumah</button>
+              <button class="cat-pill" type="button" data-cat="Lainnya">Lainnya</button>
+            </div>
+            <div id="publicMenu" class="menu-grid"></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card cart-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <h3 style="margin:0;">🧺 Keranjang Kasir</h3>
+              <button id="clearCartBtn" class="danger" type="button" style="padding:5px 10px;font-size:12px;">Kosongkan</button>
+            </div>
+            <div id="cartItems"></div>
+
+            <div class="total-line">
+              <span>Total Belanja</span>
+              <strong id="cartTotal">Rp 0</strong>
+            </div>
+
+            <div class="calc-box">
+              <div class="form-grid">
+                <label>
+                  Metode Bayar
+                  <select id="payMethod">
+                    <option value="Tunai">💵 Tunai (Cash)</option>
+                    <option value="QRIS">📱 QRIS</option>
+                    <option value="Transfer">🏦 Transfer Bank</option>
+                  </select>
+                </label>
+                <label>
+                  Diskon / Potongan (Rp)
+                  <input id="discountInput" type="number" min="0" value="0" placeholder="0">
+                </label>
+                <label class="wide" id="cashInputWrap">
+                  Uang Diterima (Rp)
+                  <input id="cashReceived" type="number" min="0" placeholder="Masukkan nominal bayar">
+                </label>
+              </div>
+              <div class="quick-cash" id="quickCashBtns">
+                <button type="button" data-cash="exact">Uang Pas</button>
+                <button type="button" data-cash="10000">10.000</button>
+                <button type="button" data-cash="20000">20.000</button>
+                <button type="button" data-cash="50000">50.000</button>
+                <button type="button" data-cash="100000">100.000</button>
+              </div>
+              <div class="change-line">
+                <span>Kembalian:</span>
+                <span id="changeAmount" class="change-ok">Rp 0</span>
+              </div>
+            </div>
+
+            <div class="form-grid" style="margin-bottom:10px;">
+              <label>
+                Nama Pelanggan (Opsional)
+                <input id="customerName" placeholder="Umum">
+              </label>
+              <label>
+                No. WhatsApp (Kirim Struk)
+                <input id="customerPhone" inputmode="tel" placeholder="08xxxxxxxxxx">
+              </label>
+            </div>
+
+            <button id="submitOrder" class="primary full" type="button">✅ Bayar & Cetak Struk</button>
+            <p class="hint">Stok barang otomatis berkurang saat transaksi selesai.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANEL RIWAYAT TRANSAKSI -->
+    <section id="riwayat" class="panel">
+      <div class="card">
+        <h2>📜 Riwayat Transaksi Kasir</h2>
+        <p class="hint">Klik "Lihat Struk" untuk mencetak ulang atau mengirim struk belanja via WhatsApp.</p>
+        <div id="publicOrdersList"></div>
+      </div>
+    </section>
+
+    <!-- PANEL ADMIN & STOK -->
+    <section id="owner" class="panel">
+      <div id="ownerLock" class="card">
+        <h2>🔐 Login Admin Minimart</h2>
+        <p>Masukkan PIN untuk mengelola master barang, barcode, harga modal/jual, stok, dan laporan omzet.</p>
+        <div style="max-width:320px;">
+          <label>PIN Admin<input id="ownerPin" type="password" inputmode="numeric" placeholder="Masukkan PIN"></label>
+          <div class="btn-row">
+            <button id="unlockOwner" class="primary" type="button">Masuk Admin</button>
+          </div>
+          <p class="hint">PIN default: <b>1234</b> (bisa diganti di pengaturan)</p>
+        </div>
+      </div>
+
+      <div id="ownerContent" class="hidden">
+        <div class="stat-grid" style="margin-bottom:14px;">
+          <div class="stat card">
+            <small>Transaksi Hari Ini</small>
+            <strong id="statOrders">0</strong>
+          </div>
+          <div class="stat card">
+            <small>Omzet Hari Ini</small>
+            <strong id="statSales">Rp 0</strong>
+          </div>
+          <div class="stat card">
+            <small>Estimasi Laba Kotor Hari Ini</small>
+            <strong id="statProfit">Rp 0</strong>
+          </div>
+          <div class="stat card">
+            <small>Stok Menipis (&le; 5)</small>
+            <strong id="statLowStock" style="color:var(--danger);">0</strong>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>📦 Tambah / Edit Barang Minimart</h2>
+          <input type="hidden" id="editMenuId">
+          <div class="form-grid">
+            <label>
+              Kode Barcode / SKU
+              <input id="menuBarcode" placeholder="Contoh: 8991234567890 (opsional)">
+            </label>
+            <label>
+              Kategori Barang
+              <select id="menuCategory">
+                <option value="Sembako">Sembako</option>
+                <option value="Minuman">Minuman</option>
+                <option value="Makanan Ringan">Makanan Ringan</option>
+                <option value="Kebutuhan Rumah">Kebutuhan Rumah</option>
+                <option value="Lainnya">Lainnya</option>
+              </select>
+            </label>
+            <label>
+              Nama Barang *
+              <input id="menuName" placeholder="Contoh: Beras Ramos 5 kg">
+            </label>
+            <label>
+              Satuan
+              <input id="menuUnit" placeholder="pcs / pack / kg / botol" value="pcs">
+            </label>
+            <label>
+              Harga Modal / Beli (Rp)
+              <input id="menuCost" type="number" min="0" placeholder="60000">
+            </label>
+            <label>
+              Harga Jual Kasir (Rp) *
+              <input id="menuPrice" type="number" min="0" placeholder="68000">
+            </label>
+            <label>
+              Jumlah Stok (Kosong = Tanpa Batas)
+              <input id="menuStock" type="number" min="0" placeholder="20">
+            </label>
+            <label>
+              Keterangan / Varian
+              <input id="menuDesc" placeholder="Merek, ukuran, kemasan">
+            </label>
+          </div>
+          <div class="btn-row">
+            <button id="saveMenu" class="primary" type="button">💾 Simpan Barang</button>
+            <button id="cancelEdit" class="outline hidden" type="button">Batal Edit</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+            <h2 style="margin:0;">📋 Daftar Barang & Kontrol Stok</h2>
+            <input id="adminSearch" type="search" placeholder="Cari barang / barcode..." style="max-width:240px;">
+          </div>
+          <div id="ownerMenuList"></div>
+        </div>
+
+        <div class="card">
+          <h2>🧾 Laporan Transaksi & Penjualan</h2>
+          <div id="ordersList"></div>
+        </div>
+
+        <div class="card">
+          <h2>⚙️ Pengaturan KasirKu Minimart</h2>
+          <div class="form-grid">
+            <label>
+              Nama Minimart / Toko
+              <input id="shopNameInput" placeholder="KasirKu Minimart">
+            </label>
+            <label>
+              Alamat & No. Telp Struk
+              <input id="shopAddressInput" placeholder="Jl. Merdeka No. 10 • Telp 0812-xxxx">
+            </label>
+            <label>
+              Footer Struk Belanja
+              <input id="receiptFooterInput" placeholder="Terima kasih telah berbelanja!">
+            </label>
+            <label>
+              Ganti PIN Admin Baru
+              <input id="newPin" inputmode="numeric" type="password" placeholder="Minimal 4 digit">
+            </label>
+          </div>
+          <div class="btn-row">
+            <button id="saveShopSettings" class="primary" type="button">Simpan Pengaturan</button>
+            <button id="changePin" class="outline" type="button">Ganti PIN</button>
+            <button id="seedSampleBtn" class="outline" type="button">Muat Contoh Produk Minimart</button>
+            <button id="exportData" class="outline" type="button">Unduh Backup JSON</button>
+            <button id="clearData" class="danger" type="button">Reset Semua Data</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL STRUK BELANJA -->
+  <div id="receiptModal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <h3 style="margin:0 0 10px;">🧾 Struk Pembayaran</h3>
+      <div id="receiptPrintArea" class="receipt-box"></div>
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button id="printReceiptBtn" class="primary" type="button">🖨️ Cetak Struk</button>
+        <button id="waReceiptBtn" class="outline" type="button">📲 Kirim WA</button>
+        <button id="closeReceiptBtn" class="danger" type="button">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <footer>KasirKu Minimart • Sistem Kasir POS Minimarket & Toko Kelontong</footer>
+  <div id="toast" class="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>
