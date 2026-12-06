@@ -24,14 +24,25 @@ jobs:
 
       - name: Prepare static site files
         run: |
+          set -e
           mkdir -p site
-          cp -r www_customer/* site/
+          if [ -d "www_customer" ]; then
+            cp -r www_customer/. site/
+          else
+            echo "Error: folder www_customer tidak ditemukan di root repositori."
+            exit 1
+          fi
+          if [ ! -f "site/index.html" ]; then
+            echo "Warning: index.html tidak ditemukan di dalam www_customer."
+          fi
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
+        with:
+          enablement: true
 
       - name: Upload website files
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v4
         with:
           path: site
 
