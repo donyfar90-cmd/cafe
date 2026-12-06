@@ -4,7 +4,7 @@
 
   let serverUrl = (window.location.protocol === 'http:' && window.location.host && !window.location.hostname.endsWith('.github.io'))
     ? window.location.origin
-    : (urlServer || localStorage.getItem('kn_server_url') || 'http://192.168.1.10:8080');
+    : (urlServer || localStorage.getItem('kn_server_url') || '');
 
   if (window.location.protocol === 'http:' && window.location.host && !window.location.hostname.endsWith('.github.io')) {
     localStorage.setItem('kn_server_url', serverUrl);
@@ -16,7 +16,7 @@
     if (window.location.protocol === 'http:' && window.location.host && !window.location.hostname.endsWith('.github.io')) {
       return window.location.origin;
     }
-    return String(serverUrl || 'http://192.168.1.10:8080').replace(/\/+$/, '');
+    return String(serverUrl || '').replace(/\/+$/, '');
   }
 
   async function syncIpFromOwner() {
@@ -28,8 +28,6 @@
       const normalized = /^https?:\/\//i.test(savedIp) ? savedIp.replace(/\/+$/, '') : 'http://' + savedIp.replace(/\/+$/, '');
       if (!candidates.includes(normalized)) candidates.push(normalized);
     }
-    if (!candidates.includes('http://127.0.0.1:8080')) candidates.push('http://127.0.0.1:8080');
-    if (!candidates.includes('http://192.168.1.10:8080')) candidates.push('http://192.168.1.10:8080');
 
     for (const base of candidates) {
       try {
@@ -49,8 +47,8 @@
         }
       } catch (e) {}
     }
-    showToast('IP Kasir aktif: ' + getActiveServerBase().replace(/^https?:\/\//i, ''));
-    return getActiveServerBase();
+    showToast('Server belum ditemukan. Pastikan HP berada di Wi-Fi kafe dan scan ulang QR dari Owner.');
+    return '';
   }
 
   const btnSyncIp = document.getElementById('btnSyncKasirIp');
@@ -64,6 +62,12 @@
     const lbl = document.getElementById('connLabel');
     const desc = document.getElementById('connBannerDesc');
     const clean = getActiveServerBase();
+    if (!clean) {
+      if (btn) btn.className = 'pill pill-conn offline';
+      if (lbl) lbl.textContent = 'Server belum ditemukan';
+      if (desc) desc.textContent = 'Scan ulang QR meja dari aplikasi Owner setelah tersambung ke Wi-Fi kafe.';
+      return false;
+    }
 
     try {
       const controller = new AbortController();
