@@ -68,6 +68,11 @@ public class CafeLocalServer extends NanoHTTPD {
                 return newFixedLengthResponse(Response.Status.OK, "application/javascript; charset=utf-8", js);
             }
 
+            // API: Health / Online Check for Customer Auto-Reconnect
+            if (method == Method.GET && uri.equals("/api/ping")) {
+                return corsJson(Response.Status.OK, "{\"ok\":true,\"online\":true,\"port\":8080}");
+            }
+
             // API: Get Cafe Branding & Menu
             if (method == Method.GET && uri.equals("/api/menu")) {
                 String stateJson = prefs.getString("cafe_state", "{\"shop\":{\"name\":\"Kafe Nusantara\",\"tagline\":\"Kopi & Sajian Hangat\",\"logo\":\"\"},\"menus\":[]}");
