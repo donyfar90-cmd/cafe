@@ -1,37 +1,142 @@
-const express = require('express');
-const fs = require('fs');
-const path = require('path');
-const QRCode = require('qrcode');
-const app = express();
-const PORT = Number(process.env.PORT || 8080);
-const DATA_DIR = path.join(__dirname, 'data');
-const DB_FILE = path.join(DATA_DIR, 'cafeku.json');
-fs.mkdirSync(DATA_DIR, {recursive:true});
-const defaults = {
-  profile:{name:'CafeKu',address:'Alamat cafe',phone:'',logo:'',currency:'IDR'},
-  menus:[
-    {id:'m1',name:'Kopi Susu',category:'Minuman',price:18000,description:'Kopi susu creamy',emoji:'☕',available:true},
-    {id:'m2',name:'Americano',category:'Minuman',price:15000,description:'Kopi hitam',emoji:'🥤',available:true},
-    {id:'m3',name:'Nasi Goreng',category:'Makanan',price:25000,description:'Nasi goreng spesial',emoji:'🍛',available:true},
-    {id:'m4',name:'Kentang Goreng',category:'Snack',price:16000,description:'Camilan renyah',emoji:'🍟',available:true}
-  ],orders:[]
-};
-function load(){try{return JSON.parse(fs.readFileSync(DB_FILE,'utf8'))}catch{return structuredClone(defaults)}}
-let db=load();
-function save(){const tmp=DB_FILE+'.tmp';fs.writeFileSync(tmp,JSON.stringify(db,null,2));fs.renameSync(tmp,DB_FILE)}
-app.use((req,res,next)=>{res.setHeader('Access-Control-Allow-Origin','*');res.setHeader('Access-Control-Allow-Methods','GET,POST,PUT,PATCH,DELETE,OPTIONS');res.setHeader('Access-Control-Allow-Headers','Content-Type');if(req.method==='OPTIONS')return res.sendStatus(204);next()});
-app.use(express.json({limit:'8mb'}));
-app.use(express.static(path.join(__dirname,'public')));
-app.get('/',(req,res)=>res.sendFile(path.join(__dirname,'public','customer.html')));
-app.get('/admin',(req,res)=>res.sendFile(path.join(__dirname,'public','admin.html')));
-app.get('/api/health',(req,res)=>res.json({ok:true,server:'CafeKu Local'}));
-app.get('/api/config',(req,res)=>res.json(db.profile));
-app.get('/api/menus',(req,res)=>res.json(db.menus));
-app.get('/api/orders',(req,res)=>res.json(db.orders));
-app.get('/api/qr',async(req,res)=>{try{const text=String(req.query.text||'');if(!text) return res.status(400).end();res.type('svg').send(await QRCode.toString(text,{type:'svg',margin:1,width:240}));}catch(e){res.status(400).send(e.message)}});
-app.put('/api/config',(req,res)=>{db.profile={...db.profile,...req.body};save();res.json(db.profile)});
-app.put('/api/menus',(req,res)=>{if(!Array.isArray(req.body))return res.status(400).json({error:'Menu harus berupa daftar'});db.menus=req.body;save();res.json(db.menus)});
-app.post('/api/orders',(req,res)=>{const b=req.body||{};if(!Array.isArray(b.items)||!b.items.length)return res.status(400).json({error:'Keranjang kosong'});const order={id:'CK'+Date.now().toString(36).toUpperCase(),table:String(b.table||'Take Away'),customer:String(b.customer||'Pelanggan'),note:String(b.note||''),items:b.items.map(x=>({id:String(x.id),name:String(x.name),price:Number(x.price)||0,qty:Math.max(1,Number(x.qty)||1)})),total:b.items.reduce((s,x)=>s+(Number(x.price)||0)*(Math.max(1,Number(x.qty)||1)),0),status:'Baru',createdAt:new Date().toISOString()};db.orders.unshift(order);save();res.status(201).json(order)});
-app.patch('/api/orders/:id',(req,res)=>{const o=db.orders.find(x=>x.id===req.params.id);if(!o)return res.status(404).json({error:'Pesanan tidak ditemukan'});const allowed=['Baru','Diproses','Siap Diantar','Selesai','Dibatalkan'];if(!allowed.includes(req.body.status))return res.status(400).json({error:'Status tidak valid'});o.status=req.body.status;save();res.json(o)});
-app.delete('/api/orders/:id',(req,res)=>{db.orders=db.orders.filter(x=>x.id!==req.params.id);save();res.json({ok:true})});
-app.listen(PORT,'0.0.0.0',()=>console.log(`CafeKu aktif: http://0.0.0.0:${PORT} | Admin: /admin`));
+package com.kasirku.cafe.admin;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.res.AssetManager;
+import fi.iki.elonen.NanoHTTPD;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+public class CafeLocalServer extends NanoHTTPD {
+    private final Context context;
+    private final SharedPreferences prefs;
+
+    public CafeLocalServer(Context context, int port) {
+        super(port);
+        this.context = context.getApplicationContext();
+        this.prefs = this.context.getSharedPreferences("KasirKuCafeLocalDB", Context.MODE_PRIVATE);
+    }
+
+    private Response corsJson(Response.Status status, String json) {
+        Response res = newFixedLengthResponse(status, "application/json; charset=utf-8", json);
+        res.addHeader("Access-Control-Allow-Origin", "*");
+        res.addHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+        res.addHeader("Access-Control-Allow-Headers", "Content-Type");
+        res.addHeader("Cache-Control", "no-store");
+        return res;
+    }
+
+    private String readAssetText(String path) throws IOException {
+        AssetManager am = context.getAssets();
+        try (InputStream is = am.open(path); ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = is.read(buf)) != -1) {
+                bos.write(buf, 0, n);
+            }
+            return bos.toString("UTF-8");
+        }
+    }
+
+    @Override
+    public Response serve(IHTTPSession session) {
+        String uri = session.getUri();
+        Method method = session.getMethod();
+
+        if (method == Method.OPTIONS) {
+            return corsJson(Response.Status.OK, "{\"ok\":true}");
+        }
+
+        try {
+            // Serve Customer Web App on root or /meja/XX
+            if (method == Method.GET && (uri.equals("/") || uri.equals("/index.html") || uri.startsWith("/meja"))) {
+                String html = readAssetText("customer_web/index.html");
+                return newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", html);
+            }
+            if (method == Method.GET && uri.equals("/style.css")) {
+                String css = readAssetText("customer_web/style.css");
+                return newFixedLengthResponse(Response.Status.OK, "text/css; charset=utf-8", css);
+            }
+            if (method == Method.GET && uri.equals("/app.js")) {
+                String js = readAssetText("customer_web/app.js");
+                return newFixedLengthResponse(Response.Status.OK, "application/javascript; charset=utf-8", js);
+            }
+
+            // API: Get Cafe Branding & Menu
+            if (method == Method.GET && uri.equals("/api/menu")) {
+                String stateJson = prefs.getString("cafe_state", "{\"shop\":{\"name\":\"Kafe Nusantara\",\"tagline\":\"Kopi & Sajian Hangat\",\"logo\":\"\"},\"menus\":[]}");
+                return corsJson(Response.Status.OK, stateJson);
+            }
+
+            // API: Owner pushes updated Cafe Branding & Menu to Local Server
+            if (method == Method.POST && uri.equals("/api/sync-state")) {
+                Map<String, String> files = new HashMap<>();
+                session.parseBody(files);
+                String body = files.get("postData");
+                if (body != null && !body.isEmpty()) {
+                    prefs.edit().putString("cafe_state", body).apply();
+                }
+                return corsJson(Response.Status.OK, "{\"ok\":true}");
+            }
+
+            // API: Customer submits new Table Order
+            if (method == Method.POST && uri.equals("/api/order")) {
+                Map<String, String> files = new HashMap<>();
+                session.parseBody(files);
+                String body = files.get("postData");
+                if (body != null && !body.isEmpty()) {
+                    JSONObject newOrder = new JSONObject(body);
+                    String existingStr = prefs.getString("cafe_orders", "[]");
+                    JSONArray arr = new JSONArray(existingStr);
+                    JSONArray updated = new JSONArray();
+                    updated.put(newOrder);
+                    for (int i = 0; i < arr.length(); i++) {
+                        updated.put(arr.get(i));
+                    }
+                    prefs.edit().putString("cafe_orders", updated.toString()).apply();
+                    return corsJson(Response.Status.OK, "{\"ok\":true,\"orderId\":\"" + newOrder.optString("id") + "\"}");
+                }
+                return corsJson(Response.Status.BAD_REQUEST, "{\"ok\":false,\"error\":\"Empty body\"}");
+            }
+
+            // API: Owner fetches incoming orders & Customer checks order status
+            if (method == Method.GET && uri.equals("/api/orders")) {
+                String ordersStr = prefs.getString("cafe_orders", "[]");
+                return corsJson(Response.Status.OK, ordersStr);
+            }
+
+            // API: Owner updates order status (Baru Masuk -> Diproses -> Diantar -> Selesai)
+            if (method == Method.POST && uri.equals("/api/order-status")) {
+                Map<String, String> files = new HashMap<>();
+                session.parseBody(files);
+                String body = files.get("postData");
+                if (body != null && !body.isEmpty()) {
+                    JSONObject req = new JSONObject(body);
+                    String targetId = req.optString("id");
+                    String newStatus = req.optString("status");
+                    boolean paid = req.optBoolean("paid", false);
+                    JSONArray arr = new JSONArray(prefs.getString("cafe_orders", "[]"));
+                    for (int i = 0; i < arr.length(); i++) {
+                        JSONObject o = arr.getJSONObject(i);
+                        if (targetId.equals(o.optString("id"))) {
+                            if (!newStatus.isEmpty()) o.put("status", newStatus);
+                            if (req.has("paid")) o.put("paid", paid);
+                        }
+                    }
+                    prefs.edit().putString("cafe_orders", arr.toString()).apply();
+                }
+                return corsJson(Response.Status.OK, "{\"ok\":true}");
+            }
+
+            return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "404 Not Found");
+        } catch (Exception e) {
+            return corsJson(Response.Status.INTERNAL_ERROR, "{\"ok\":false,\"error\":\"" + e.getMessage() + "\"}");
+        }
+    }
+}
