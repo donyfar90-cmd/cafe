@@ -1,1 +1,272 @@
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin CafeKu</title><link rel="stylesheet" href="/style.css"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><header class="hero"><div class="logo">☕</div><div><h1>Admin CafeKu</h1><p>Kasir & pesanan lokal</p></div></header><main class="wrap"><section class="panel"><h2>Koneksi Server Cafe</h2><label>Alamat server (contoh http://192.168.1.10:8080)<input id="serverUrl" placeholder="Kosongkan jika halaman dibuka dari server"></label><button id="connectServer" class="primary">Simpan alamat & sambungkan</button><p class="hint">Aplikasi kasir dan server harus berada pada Wi-Fi yang sama.</p></section><section class="panel"><h2>Identitas Cafe</h2><label>Nama cafe<input id="name"></label><label>Alamat<input id="address"></label><label>Nomor telepon<input id="phone"></label><label>URL logo (opsional)<input id="logo" placeholder="https://..."></label><button id="saveProfile" class="primary">Simpan Identitas</button></section><section class="panel"><h2>Tambah / Ubah Menu</h2><input type="hidden" id="editId"><label>Nama menu<input id="menuName"></label><div class="twocol"><label>Kategori<input id="category" placeholder="Makanan / Minuman / Snack"></label><label>Harga<input id="price" type="number" min="0"></label></div><label>Deskripsi<input id="description"></label><label>Emoji<input id="emoji" value="🍽️"></label><button id="saveMenu" class="primary">Simpan Menu</button><div id="menuList"></div></section><section class="panel"><h2>QR Code Meja</h2><label>Nomor meja<input id="table" value="1"></label><button id="makeQr">Buat QR Meja</button><div id="qrbox"></div><p class="hint">Pelanggan harus tersambung ke Wi-Fi cafe yang sama saat scan QR.</p></section><section class="panel"><div class="between"><h2>Pesanan Masuk</h2><button id="refresh">Perbarui</button></div><div id="orders"></div></section><p class="hint">Polling otomatis setiap 3 detik. Simpan cadangan file cafe-server/data/cafeku.json secara berkala.</p></main><script src="/admin.js"></script></body></html>
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#5c331d">
+  <title>KasirKu Cafe Admin — Kasir, Menu & QR Meja</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo-box" id="ownerLogoBox">☕</div>
+      <div>
+        <h1 id="ownerCafeTitle">Kafe Nusantara</h1>
+        <small id="ownerCafeTagline">Sistem Kasir Kafe, QR Meja Web Lokal & Nota</small>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span id="serverBadge" class="server-pill">🟢 Web Lokal Aktif :8080</span>
+      <button id="pullOrdersBtn" class="outline" type="button">🔄 Cek Pesanan Meja</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="stat-grid">
+      <div class="card stat">
+        <small>Pesanan Masuk / Aktif</small>
+        <strong id="statPending">0</strong>
+      </div>
+      <div class="card stat">
+        <small>Omzet Hari Ini</small>
+        <strong id="statSales">Rp 0</strong>
+      </div>
+    </div>
+
+    <nav class="tabs" id="ownerTabs">
+      <button class="tab active" type="button" data-tab="ordersTab">🛎️ Pesanan Meja (<span id="orderBadge">0</span>)</button>
+      <button class="tab" type="button" data-tab="posTab">🧾 Kasir Langsung</button>
+      <button class="tab" type="button" data-tab="qrTab">📱 QR Meja & Web Lokal</button>
+      <button class="tab" type="button" data-tab="menuTab">☕ Kelola Menu Kafe</button>
+      <button class="tab" type="button" data-tab="brandTab">🎨 Logo & Nama Kafe</button>
+    </nav>
+
+    <!-- 1. PESANAN MEJA MASUK (DARI WEB LOKAL QR) -->
+    <section id="ordersTab" class="panel active">
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h2>Pesanan Pelanggan (Scan QR Meja)</h2>
+            <p class="muted">Pesanan dari web lokal otomatis masuk ke sini. Klik <b>Antar & Cetak Nota</b> untuk mengantar pesanan sekaligus menyerahkan struk ke pelanggan.</p>
+          </div>
+          <label style="flex-direction:row;align-items:center;gap:6px;font-size:12.5px;">
+            <input type="checkbox" id="autoRefreshCheck" checked> Auto-Cek 4 dtk
+          </label>
+        </div>
+        <div id="ordersList"></div>
+      </div>
+    </section>
+
+    <!-- 2. KASIR LANGSUNG DI MEJA KASIR -->
+    <section id="posTab" class="panel">
+      <div class="pos-split">
+        <div class="card">
+          <div class="pos-bar">
+            <input id="posSearch" type="search" placeholder="🔍 Cari menu kopi, minuman, makanan...">
+          </div>
+          <div class="cat-pills" id="posCategories">
+            <button class="cat-pill active" type="button" data-cat="Semua">Semua</button>
+            <button class="cat-pill" type="button" data-cat="Kopi">Kopi</button>
+            <button class="cat-pill" type="button" data-cat="Non-Kopi">Non-Kopi</button>
+            <button class="cat-pill" type="button" data-cat="Makanan">Makanan</button>
+            <button class="cat-pill" type="button" data-cat="Snack">Snack</button>
+          </div>
+          <div id="posMenuGrid" class="pos-menu-grid"></div>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <h2 style="margin:0;">🧺 Keranjang Kasir</h2>
+            <button id="clearPosCartBtn" class="danger" type="button" style="padding:5px 10px;font-size:12px;">Kosongkan</button>
+          </div>
+          <div id="posCartList"></div>
+          <div class="total-row">
+            <span>Total Tagihan</span>
+            <strong id="posTotalText">Rp 0</strong>
+          </div>
+          <div class="form-grid" style="margin-top:10px;">
+            <label>
+              Nomor Meja / Takeaway
+              <input id="posTableInput" type="text" placeholder="Meja 01 / Takeaway" value="Meja 01">
+            </label>
+            <label>
+              Nama Pelanggan
+              <input id="posCustInput" type="text" placeholder="Tamu Kafe">
+            </label>
+            <label>
+              Metode Bayar
+              <select id="posPayMethod">
+                <option value="Tunai">💵 Tunai</option>
+                <option value="QRIS">📱 QRIS</option>
+                <option value="Transfer">🏦 Transfer</option>
+              </select>
+            </label>
+            <label>
+              Uang Diterima (Rp)
+              <input id="posCashPaid" type="number" min="0" placeholder="Nominal bayar">
+            </label>
+          </div>
+          <div class="change-bar">
+            <span>Kembalian:</span>
+            <strong id="posChangeText">Rp 0</strong>
+          </div>
+          <div class="btn-row">
+            <button id="submitPosOrderBtn" class="primary" style="width:100%;" type="button">✅ Simpan & Cetak Nota</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. QR MEJA & WEB LOKAL -->
+    <section id="qrTab" class="panel">
+      <div class="card">
+        <h2>📱 Generator QR Meja & Koneksi Web Lokal</h2>
+        <p class="muted">Pastikan HP Kasir/Admin terhubung ke Wi-Fi Kafe. Masukkan IP Wi-Fi HP Kasir ini (cek di Pengaturan Wi-Fi Android, contoh: <code>192.168.1.10</code>) lalu cetak atau tampilkan QR untuk tiap meja.</p>
+        <div class="form-grid">
+          <label>
+            IP Lokal HP Kasir / Server (Port 8080) *
+            <input id="localIpInput" type="text" placeholder="Contoh: 192.168.1.10">
+          </label>
+          <label>
+            Jumlah Meja Kafe
+            <input id="tableCountInput" type="number" min="1" max="50" value="8">
+          </label>
+        </div>
+        <div class="btn-row">
+          <button id="saveNetworkBtn" class="primary" type="button">💾 Simpan IP & Buat QR Meja</button>
+          <button id="openLocalPreviewBtn" class="outline" type="button">🌐 Buka Preview Web Menu</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Daftar Kartu QR Meja Siap Scan</h2>
+        <p class="muted">Pelanggan tinggal scan QR sesuai nomor mejanya → browser HP langsung membuka menu kafe → pesan → otomatis masuk ke tab <b>Pesanan Meja</b>.</p>
+        <div id="qrGrid" class="qr-grid"></div>
+      </div>
+    </section>
+
+    <!-- 4. KELOLA MENU KAFE -->
+    <section id="menuTab" class="panel">
+      <div class="card">
+        <h2>☕ Tambah / Edit Menu Kafe</h2>
+        <input type="hidden" id="editMenuId">
+        <div class="form-grid">
+          <label>
+            Nama Menu *
+            <input id="menuName" type="text" placeholder="Contoh: Es Kopi Susu Gula Aren">
+          </label>
+          <label>
+            Harga Jual (Rp) *
+            <input id="menuPrice" type="number" min="0" placeholder="18000">
+          </label>
+          <label>
+            Kategori Menu
+            <select id="menuCategory">
+              <option value="Kopi">Kopi</option>
+              <option value="Non-Kopi">Non-Kopi</option>
+              <option value="Makanan">Makanan</option>
+              <option value="Snack">Snack</option>
+            </select>
+          </label>
+          <label>
+            Label / Badge
+            <input id="menuBadge" type="text" placeholder="Signature / Best Seller" value="Signature">
+          </label>
+          <label>
+            Ikon Emoji
+            <input id="menuIcon" type="text" placeholder="☕" value="☕">
+          </label>
+          <label>
+            Status Ketersediaan
+            <select id="menuAvailable">
+              <option value="true">Tersedia (Ready)</option>
+              <option value="false">Habis (Sold Out)</option>
+            </select>
+          </label>
+          <label class="wide">
+            Deskripsi Menu & Pilihan Varian
+            <input id="menuDesc" type="text" placeholder="Espresso house blend, susu segar, gula aren organik (Hot/Ice)">
+          </label>
+        </div>
+        <div class="btn-row">
+          <button id="saveMenuBtn" class="primary" type="button">💾 Simpan & Sinkron ke Web Lokal</button>
+          <button id="cancelEditBtn" class="outline hidden" type="button">Batal Edit</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Daftar Menu Kafe Aktif</h2>
+        <div id="ownerMenuList"></div>
+      </div>
+    </section>
+
+    <!-- 5. PENGATURAN LOGO & NAMA KAFE -->
+    <section id="brandTab" class="panel">
+      <div class="card">
+        <h2>🎨 Pengaturan Logo, Nama Kafe & Identitas Nota</h2>
+        <p class="muted">Perubahan di sini otomatis mengubah tampilan header Web Menu Pelanggan, layar Admin, dan header Struk/Nota.</p>
+        <div class="brand-preview-box">
+          <div class="logo-preview" id="brandLogoPreview">☕</div>
+          <div>
+            <strong id="brandNamePreview" style="font-size:18px;">Kafe Nusantara</strong>
+            <div class="muted" id="brandTaglinePreview">Kopi & Sajian Hangat • Jl. Kopi Nikmat No. 1</div>
+          </div>
+        </div>
+
+        <div class="form-grid" style="margin-top:12px;">
+          <label>
+            Nama Kafe *
+            <input id="cafeNameInput" type="text" placeholder="Nama Kafe Anda">
+          </label>
+          <label>
+            Tagline / Slogan Kafe
+            <input id="cafeTaglineInput" type="text" placeholder="Fresh Brew & Cozy Space">
+          </label>
+          <label class="wide">
+            Alamat & Kontak Kafe (Tampil di Nota)
+            <input id="cafeAddressInput" type="text" placeholder="Jl. Merdeka No. 10 • IG: @kafeanda">
+          </label>
+          <label class="wide">
+            Footer Nota / Ucapan Terima Kasih
+            <input id="cafeFooterInput" type="text" placeholder="Terima kasih! Password Wi-Fi: kafenusantara123">
+          </label>
+          <label>
+            Upload Logo Kafe (PNG/JPG)
+            <input id="cafeLogoFileInput" type="file" accept="image/*">
+          </label>
+          <label>
+            Atau Ikon Emoji (Jika Tanpa Gambar)
+            <input id="cafeEmojiInput" type="text" placeholder="☕" value="☕">
+          </label>
+        </div>
+
+        <div class="btn-row">
+          <button id="saveBrandBtn" class="primary" type="button">💾 Simpan & Terapkan Branding Kafe</button>
+          <button id="resetLogoBtn" class="outline" type="button">Hapus Gambar Logo</button>
+          <button id="clearOrdersBtn" class="danger" type="button">Hapus Semua Riwayat Pesanan</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL NOTA / STRUK KAFE -->
+  <div id="receiptModal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <h3 style="margin:0;">🧾 Nota Pesanan Kafe</h3>
+        <button id="closeReceiptBtn" class="danger" type="button" style="padding:4px 10px;">×</button>
+      </div>
+      <div id="receiptVisualHeader" class="receipt-visual-head"></div>
+      <pre id="receiptPrintArea" class="receipt-box"></pre>
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button id="printReceiptBtn" class="primary" type="button">🖨️ Cetak Nota</button>
+        <button id="waReceiptBtn" class="outline" type="button">📲 Kirim WA</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>
