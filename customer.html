@@ -469,7 +469,43 @@
         }
         if (data.brand) {
           localStorage.setItem('kn_brand', JSON.stringify(data.brand));
-          applyBrand();
+          
+  async function syncIpFromOwner() {
+    const candidates = [];
+    const savedIp = localStorage.getItem('kn_server_ip') || localStorage.getItem('kn_lan_host');
+    if (savedIp) candidates.push('http://' + savedIp.replace(/^https?:\/\//i, '').replace(/\/$/, ''));
+    if (window.location.hostname && window.location.hostname !== 'localhost' && !window.location.hostname.endsWith('.github.io')) {
+      candidates.push('http://' + window.location.hostname + ':8080');
+    }
+    candidates.push('http://127.0.0.1:8080');
+    candidates.push('http://192.168.1.10:8080');
+
+    for (const base of candidates) {
+      try {
+        const res = await fetch(base + '/api/network', { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          const ownerIp = data.ip && data.ip !== '127.0.0.1'
+            ? `${data.ip}:${data.port || 8080}`
+            : base.replace(/^https?:\/\//i, '');
+          localStorage.setItem('kn_server_ip', ownerIp);
+          localStorage.setItem('kn_lan_host', ownerIp);
+          if (typeof serverBase !== 'undefined') serverBase = 'http://' + ownerIp;
+          if (typeof heartbeatAndSync === 'function') heartbeatAndSync();
+          alert('IP Kasir tersinkron otomatis: ' + ownerIp);
+          return ownerIp;
+        }
+      } catch (e) {}
+    }
+    const fallbackIp = localStorage.getItem('kn_lan_host') || localStorage.getItem('kn_server_ip') || '192.168.1.10:8080';
+    localStorage.setItem('kn_server_ip', fallbackIp);
+    alert('IP Kasir aktif: ' + fallbackIp);
+    return fallbackIp;
+  }
+  const btnSyncIp = document.getElementById('btnSyncKasirIp');
+  if (btnSyncIp) btnSyncIp.addEventListener('click', syncIpFromOwner);
+
+  applyBrand();
         }
         return true;
       }
