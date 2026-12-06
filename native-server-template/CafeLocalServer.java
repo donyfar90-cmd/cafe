@@ -69,6 +69,65 @@ public class CafeLocalServer extends NanoHTTPD {
         }
     }
 
+    private String readRequestBody(IHTTPSession session) throws IOException {
+        Map<String, String> files = new HashMap<>();
+        try {
+            session.parseBody(files);
+        } catch (Exception ignored) {
+        }
+        if (files.containsKey("postData") && files.get("postData") != null && !files.get("postData").isEmpty()) {
+            return files.get("postData");
+        }
+        InputStream in = session.getInputStream();
+        if (in == null) return "";
+        String lenHeader = session.getHeaders().get("content-length");
+        int contentLength = 0;
+        if (lenHeader != null) {
+            try {
+                contentLength = Integer.parseInt(lenHeader.trim());
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buf = new byte[4096];
+        if (contentLength > 0) {
+            int remaining = contentLength;
+            while (remaining > 0) {
+                int read = in.read(buf, 0, Math.min(buf.length, remaining));
+                if (read == -1) break;
+                out.write(buf, 0, read);
+                remaining -= read;
+            }
+        } else {
+            int n;
+            while ((n = in.read(buf)) != -1) {
+                out.write(buf, 0, n);
+            }
+        }
+        return out.toString("UTF-8").trim();
+    }
+
+    private String saveNewOrderJson(String body) throws Exception {
+        JSONObject newOrder = new JSONObject(body);
+        if (!newOrder.has("id") || newOrder.optString("id").isEmpty()) {
+            newOrder.put("id", "ORD-" + System.currentTimeMillis());
+        }
+        if (!newOrder.has("status") || newOrder.optString("status").isEmpty()) {
+            newOrder.put("status", "Baru Masuk");
+        }
+        newOrder.put("synced", true);
+
+        String existingStr = prefs.getString("cafe_orders", "[]");
+        JSONArray arr = new JSONArray(existingStr);
+        JSONArray updated = new JSONArray();
+        updated.put(newOrder);
+        for (int i = 0; i < arr.length(); i++) {
+            updated.put(arr.get(i));
+        }
+        prefs.edit().putString("cafe_orders", updated.toString()).apply();
+        return newOrder.optString("id");
+    }
+
     @Override
     public Response serve(IHTTPSession session) {
         String uri = session.getUri();
@@ -79,7 +138,7 @@ public class CafeLocalServer extends NanoHTTPD {
         }
 
         try {
-            if (method == Method.GET && (uri.equals("/") || uri.equals("/index.html") || uri.startsWith("/meja"))) {
+            if (method == Method.GET && (uri.equals("/") || uri.equals("/index.html") || uri.equals("/customer.html") || uri.startsWith("/meja"))) {
                 String html = readAssetText("customer_web/index.html");
                 return newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", html);
             }
@@ -92,14 +151,27 @@ public class CafeLocalServer extends NanoHTTPD {
                 return newFixedLengthResponse(Response.Status.OK, "application/javascript; charset=utf-8", js);
             }
 
-            if (method == Method.GET && uri.equals("/api/ping")) {
+            if (method == Method.GET && (uri.equals("/api/ping") || uri.equals("/api/heartbeat") || uri.equals("/api/network") || uri.equals("/api/status"))) {
                 String ip = getLocalIpv4Address();
-                return corsJson(Response.Status.OK, "{\"ok\":true,\"online\":true,\"ip\":\"" + ip + "\",\"port\":8080}");
-            }
+                String tableParam = session.getParms().get("table");
+                if (tableParam != null && !tableParam.isEmpty()) {
+                    prefs.edit()
+                        .putString("last_customer_table", tableParam)
+                        .putLong("last_customer_seen", System.currentTimeMillis())
+                        .apply();
+                }
+                String lastTable = prefs.getString("last_customer_table", "");
+                long lastSeen = prefs.getLong("last_customer_seen", 0L);
+                boolean hasCust = !lastTable.isEmpty() && (System.currentTimeMillis() - lastSeen < 20000L);
 
-            if (method == Method.GET && uri.equals("/api/network")) {
-                String ip = getLocalIpv4Address();
-                return corsJson(Response.Status.OK, "{\"ok\":true,\"ip\":\"" + ip + "\",\"port\":8080}");
+                JSONObject statusObj = new JSONObject();
+                statusObj.put("ok", true);
+                statusObj.put("online", true);
+                statusObj.put("ip", ip);
+                statusObj.put("port", 8080);
+                statusObj.put("activeCustomers", hasCust ? 1 : 0);
+                statusObj.put("lastTable", lastTable);
+                return corsJson(Response.Status.OK, statusObj.toString());
             }
 
             if (method == Method.GET && uri.equals("/api/menu")) {
@@ -109,30 +181,18 @@ public class CafeLocalServer extends NanoHTTPD {
             }
 
             if (method == Method.POST && uri.equals("/api/sync-state")) {
-                Map<String, String> files = new HashMap<>();
-                session.parseBody(files);
-                String body = files.get("postData");
+                String body = readRequestBody(session);
                 if (body != null && !body.isEmpty()) {
                     prefs.edit().putString("cafe_state", body).apply();
                 }
                 return corsJson(Response.Status.OK, "{\"ok\":true}");
             }
 
-            if (method == Method.POST && uri.equals("/api/order")) {
-                Map<String, String> files = new HashMap<>();
-                session.parseBody(files);
-                String body = files.get("postData");
+            if (method == Method.POST && (uri.equals("/api/order") || uri.equals("/api/orders"))) {
+                String body = readRequestBody(session);
                 if (body != null && !body.isEmpty()) {
-                    JSONObject newOrder = new JSONObject(body);
-                    String existingStr = prefs.getString("cafe_orders", "[]");
-                    JSONArray arr = new JSONArray(existingStr);
-                    JSONArray updated = new JSONArray();
-                    updated.put(newOrder);
-                    for (int i = 0; i < arr.length(); i++) {
-                        updated.put(arr.get(i));
-                    }
-                    prefs.edit().putString("cafe_orders", updated.toString()).apply();
-                    return corsJson(Response.Status.OK, "{\"ok\":true,\"orderId\":\"" + newOrder.optString("id") + "\"}");
+                    String orderId = saveNewOrderJson(body);
+                    return corsJson(Response.Status.OK, "{\"ok\":true,\"orderId\":\"" + orderId + "\"}");
                 }
                 return corsJson(Response.Status.BAD_REQUEST, "{\"ok\":false,\"error\":\"Empty body\"}");
             }
@@ -143,9 +203,7 @@ public class CafeLocalServer extends NanoHTTPD {
             }
 
             if (method == Method.POST && uri.equals("/api/order-status")) {
-                Map<String, String> files = new HashMap<>();
-                session.parseBody(files);
-                String body = files.get("postData");
+                String body = readRequestBody(session);
                 if (body != null && !body.isEmpty()) {
                     JSONObject req = new JSONObject(body);
                     String targetId = req.optString("id");
