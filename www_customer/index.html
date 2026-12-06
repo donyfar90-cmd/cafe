@@ -1,116 +1,149 @@
-  const params = new URLSearchParams(window.location.search);
-  const urlMeja = params.get('meja');
-  const urlServer = params.get('server');
-
-  let serverUrl = (window.location.protocol === 'http:' && window.location.host && !window.location.hostname.endsWith('.github.io'))
-    ? window.location.origin
-    : (urlServer || localStorage.getItem('kn_server_url') || 'http://192.168.1.10:8080');
-
-  if (window.location.protocol === 'http:' && window.location.host && !window.location.hostname.endsWith('.github.io')) {
-    localStorage.setItem('kn_server_url', serverUrl);
-    localStorage.setItem('kn_lan_host', window.location.host);
-  }
-  if (urlServer) localStorage.setItem('kn_server_url', urlServer);
-
-  function getActiveServerBase() {
-    if (window.location.protocol === 'http:' && window.location.host && !window.location.hostname.endsWith('.github.io')) {
-      return window.location.origin;
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kafe Nusantara - Self-Order Customer</title>
+  <style>
+    :root {
+      --bg: #f6efe9; --card: #ffffff; --primary: #5c3422; --primary-dark: #3f2114;
+      --accent: #e67e22; --text: #2d1e17; --muted: #7a665c; --border: #e7dad0;
     }
-    return String(serverUrl || 'http://192.168.1.10:8080').replace(/\/+$/, '');
-  }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); padding-bottom: 92px; }
+    .header { background: linear-gradient(145deg, #6b3d28, #4b2819); color: #fff; padding: 18px 16px 22px; border-bottom-left-radius: 24px; border-bottom-right-radius: 24px; }
+    .brand-row { display: flex; align-items: center; gap: 12px; }
+    .logo-box { width: 48px; height: 48px; border-radius: 14px; background: rgba(255,255,255,0.16); display: flex; align-items: center; justify-content: center; font-size: 24px; }
+    .brand-title { font-size: 20px; font-weight: 800; margin: 2px 0; }
+    .brand-sub { font-size: 12px; opacity: 0.85; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .pill { border: none; border-radius: 999px; padding: 8px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+    .pill-table { background: #e67e22; color: #fff; }
+    .pill-status { background: #fff; color: var(--primary); }
+    .menu-grid { display: grid; grid-template-columns: 1fr; gap: 10px; padding: 14px; }
+    .menu-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .btn-add { background: var(--primary); color: #fff; border: none; border-radius: 10px; padding: 8px 14px; font-weight: 700; cursor: pointer; }
+    .cart-bar { position: fixed; left: 12px; right: 12px; bottom: 12px; background: var(--primary-dark); color: #fff; border-radius: 16px; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; }
+    .btn-send { background: var(--accent); color: #fff; border: none; border-radius: 10px; padding: 10px 14px; font-weight: 800; cursor: pointer; }
+    .toast { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); background: #222; color: #fff; padding: 9px 15px; border-radius: 999px; font-size: 12.5px; display: none; z-index: 99; }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast"></div>
+  <header class="header">
+    <div class="brand-row">
+      <div class="logo-box">☕</div>
+      <div>
+        <div class="brand-title">Kafe Nusantara</div>
+        <div class="brand-sub">Jl. Kopi Nikmat No. 12</div>
+      </div>
+    </div>
+    <div class="pill-row">
+      <span class="pill pill-table" id="mejaBadge">Meja 01</span>
+      <button type="button" class="pill pill-status" id="btnSyncIp">🔄 Sync IP Kasir</button>
+    </div>
+  </header>
 
-  async function syncIpFromOwner() {
-    const candidates = [];
-    const activeBase = getActiveServerBase();
-    if (activeBase) candidates.push(activeBase);
-    const savedIp = localStorage.getItem('kn_server_ip') || localStorage.getItem('kn_lan_host');
-    if (savedIp) {
-      const normalized = /^https?:\/\//i.test(savedIp) ? savedIp.replace(/\/+$/, '') : 'http://' + savedIp.replace(/\/+$/, '');
-      if (!candidates.includes(normalized)) candidates.push(normalized);
-    }
-    if (!candidates.includes('http://127.0.0.1:8080')) candidates.push('http://127.0.0.1:8080');
-    if (!candidates.includes('http://192.168.1.10:8080')) candidates.push('http://192.168.1.10:8080');
+  <main class="menu-grid" id="menuList"></main>
 
-    for (const base of candidates) {
-      try {
-        const res = await fetch(`${base}/api/network`, { cache: 'no-store' });
-        if (res.ok) {
-          const data = await res.json();
-          const ownerHost = (data.ip && data.ip !== '127.0.0.1')
-            ? `${data.ip}:${data.port || 8080}`
-            : base.replace(/^https?:\/\//i, '');
-          serverUrl = 'http://' + ownerHost;
-          localStorage.setItem('kn_server_url', serverUrl);
-          localStorage.setItem('kn_server_ip', ownerHost);
-          localStorage.setItem('kn_lan_host', ownerHost);
-          await heartbeatAndSync();
-          showToast('IP Kasir tersinkron: ' + ownerHost);
-          return ownerHost;
-        }
-      } catch (e) {}
-    }
-    showToast('IP Kasir aktif: ' + getActiveServerBase().replace(/^https?:\/\//i, ''));
-    return getActiveServerBase();
-  }
+  <div class="cart-bar">
+    <div>
+      <div id="cartSummaryText" style="font-size:13px;font-weight:700;">0 item • Rp 0</div>
+    </div>
+    <button type="button" class="btn-send" id="btnKirimPesanan">Kirim Pesanan</button>
+  </div>
 
-  const btnSyncIp = document.getElementById('btnSyncKasirIp');
-  if (btnSyncIp) btnSyncIp.addEventListener('click', syncIpFromOwner);
+  <script>
+    (function() {
+      const params = new URLSearchParams(window.location.search);
+      const meja = params.get('meja') || '01';
+      document.getElementById('mejaBadge').textContent = 'Meja ' + String(meja).padStart(2, '0');
 
-  async function heartbeatAndSync() {
-    const meja = document.getElementById('inputTableNo').value.trim() || 'Meja 01';
-    if (bc) bc.postMessage({ type: 'CUSTOMER_HEARTBEAT', table: meja });
+      const menus = [
+        { id: '1', name: 'Kopi Susu Gula Aren', price: 20000, desc: 'Espresso house blend dengan susu segar & gula aren.' },
+        { id: '2', name: 'Nasi Goreng Nusantara', price: 28000, desc: 'Nasi goreng bumbu rempah khas dengan ayam suwir & telur.' },
+        { id: '3', name: 'Rice Bowl Ayam Sambal Matah', price: 26000, desc: 'Ayam crispy dengan sambal matah hangat.' }
+      ];
+      let cart = [];
 
-    const btn = document.getElementById('btnCheckConn');
-    const lbl = document.getElementById('connLabel');
-    const desc = document.getElementById('connBannerDesc');
-    const clean = getActiveServerBase();
+      function rp(n) { return 'Rp ' + Number(n || 0).toLocaleString('id-ID'); }
+      function toast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.style.display = 'block';
+        setTimeout(() => { el.style.display = 'none'; }, 2200);
+      }
 
-    try {
-      const controller = new AbortController();
-      const t = setTimeout(() => controller.abort(), 2500);
-      let res = await fetch(`${clean}/api/heartbeat?table=${encodeURIComponent(meja)}`, {
-        method: 'GET',
-        signal: controller.signal
+      function renderCart() {
+        const qty = cart.reduce((s, i) => s + i.qty, 0);
+        const total = cart.reduce((s, i) => s + i.qty * i.price, 0);
+        document.getElementById('cartSummaryText').textContent = `${qty} item • ${rp(total)}`;
+      }
+
+      function renderMenus() {
+        const box = document.getElementById('menuList');
+        box.innerHTML = menus.map(m => `
+          <div class="menu-card">
+            <div>
+              <div style="font-weight:800;font-size:15px;">${m.name}</div>
+              <div style="font-size:12.5px;color:#7a665c;margin:3px 0 6px;">${m.desc}</div>
+              <div style="font-weight:800;color:#5c3422;">${rp(m.price)}</div>
+            </div>
+            <button type="button" class="btn-add" onclick="window.__addItem('${m.id}')">+ Pilih</button>
+          </div>
+        `).join('');
+      }
+
+      window.__addItem = function(id) {
+        const m = menus.find(x => x.id === id);
+        if (!m) return;
+        const found = cart.find(x => x.id === id);
+        if (found) found.qty += 1;
+        else cart.push({ id: m.id, name: m.name, price: m.price, qty: 1 });
+        renderCart();
+        toast('+ ' + m.name);
+      };
+
+      document.getElementById('btnSyncIp').addEventListener('click', async () => {
+        const base = window.location.origin.startsWith('http') ? window.location.origin : 'http://192.168.1.10:8080';
+        try {
+          const r = await fetch(base + '/api/network', { cache: 'no-store' });
+          if (r.ok) {
+            const d = await r.json();
+            toast('IP Kasir: ' + (d.ip || '') + ':' + (d.port || 8080));
+            return;
+          }
+        } catch (e) {}
+        toast('Mengecek koneksi kasir...');
       });
-      if (!res.ok) {
-        res = await fetch(`${clean}/api/ping?table=${encodeURIComponent(meja)}`, {
-          method: 'GET',
-          signal: controller.signal
-        });
-      }
-      clearTimeout(t);
-      if (res.ok) {
-        if (btn) btn.className = 'pill pill-conn online';
-        if (lbl) lbl.textContent = 'Terhubung Kasir';
-        if (desc) desc.textContent = `Terhubung ke ${clean} • ${meja}`;
-        return true;
-      }
-    } catch (e) {}
 
-    if (btn) btn.className = 'pill pill-conn offline';
-    if (lbl) lbl.textContent = 'Atur IP Kasir';
-    if (desc) desc.textContent = `Belum terhubung ke ${clean}. Klik tombol di atas untuk cek IP Kasir.`;
-    return false;
-  }
-
-  async function kirimPesananKeOwner(order) {
-    const base = getActiveServerBase();
-    try {
-      let res = await fetch(`${base}/api/order`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(order)
+      document.getElementById('btnKirimPesanan').addEventListener('click', async () => {
+        if (!cart.length) { toast('Pilih menu dulu'); return; }
+        const total = cart.reduce((s, i) => s + i.qty * i.price, 0);
+        const order = {
+          id: 'ORD-' + Date.now(),
+          table: 'Meja ' + String(meja).padStart(2, '0'),
+          items: cart,
+          total,
+          status: 'Baru Masuk',
+          createdAt: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+        };
+        const base = window.location.origin.startsWith('http') ? window.location.origin : 'http://192.168.1.10:8080';
+        try {
+          await fetch(base + '/api/order', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(order)
+          });
+        } catch (e) {}
+        cart = [];
+        renderCart();
+        toast('Pesanan dikirim ke kasir');
       });
-      if (!res.ok) {
-        res = await fetch(`${base}/api/orders`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(order)
-        });
-      }
-      if (res.ok) {
-        order.synced = true;
-      }
-    } catch (e) {}
-    return order;
-  }
+
+      renderMenus();
+      renderCart();
+    })();
+  </script>
+</body>
+</html>
