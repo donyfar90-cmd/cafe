@@ -21,3 +21,52 @@ Workflow GitHub Actions **Build KasirKu Cafe POS, Kasir & Web Server APK** memba
 - Jika sinkron menu gagal, lihat indikator server di Owner. Menu akan dicoba ulang tiga kali; pastikan port `8080` tidak dipakai aplikasi lain.
 - Hindari Wi-Fi tamu atau router dengan client isolation.
 - Server lokal aktif selama proses APK Owner berjalan; jangan paksa berhenti aplikasi.
+
+
+## Integrasi Server Tablet + Web Menu Customer (Wi-Fi Lokal)
+
+Proyek ini menggunakan **APK Owner/Kasir di tablet Android sebagai server utama**.
+Server lokal berjalan di port `8080`, menyimpan data di penyimpanan aplikasi Android
+(SharedPreferences), dan menyajikan web menu pelanggan dari server yang sama.
+
+### Alur penggunaan
+1. Pasang dan buka APK `KasirKu Cafe POS & Server` pada tablet Android.
+2. Sambungkan tablet dan HP pelanggan ke router/Wi-Fi yang sama.
+3. Pada aplikasi Owner, buka pengaturan jaringan/QR meja. Pastikan IP tablet yang
+   tampil adalah IP Wi-Fi tablet saat ini.
+4. Cetak/tampilkan QR meja. Pelanggan memindai QR dan membuka
+   `http://IP-TABLET:8080/meja/1?meja=Meja%2001` (nomor meja mengikuti QR).
+5. Menu dan identitas kafe diambil dari server tablet. Perubahan menu, harga,
+   ketersediaan, logo, dan nama kafe yang disimpan dari Owner disinkronkan ke web.
+6. Pesanan pelanggan dikirim ke server tablet dan muncul di daftar pesanan Owner/Kasir.
+   Perubahan status dan pembayaran disimpan di server agar status pelanggan ikut diperbarui.
+
+### Hal penting
+- Tidak memakai Firebase dan tidak membutuhkan internet untuk komunikasi lokal.
+- Internet tetap diperlukan untuk mengunduh APK/akses GitHub, tetapi tidak untuk
+  pemesanan setelah perangkat berada pada Wi-Fi lokal yang sama.
+- APK Owner harus tetap berjalan/aktif agar server lokal tersedia. Jangan force-stop
+  atau menutup paksa aplikasi Owner. Jika Android mematikan proses aplikasi, buka
+  kembali APK Owner.
+- Customer tidak perlu memasang APK khusus jika memakai QR web. Browser HP pelanggan
+  cukup membuka alamat QR dari server tablet.
+- Jika router mengganti IP tablet, perbarui IP/QR dari aplikasi Owner.
+- Data pesanan tersimpan lokal pada tablet; lakukan backup berkala sebelum reset
+  atau menghapus data aplikasi.
+
+### Build dari GitHub lewat HP Android
+1. Upload seluruh isi ZIP ini ke repository GitHub (branch `main`).
+2. Buka tab **Actions**.
+3. Jalankan workflow **Build KasirKu Cafe POS, Kasir & Web Server APK**.
+4. Setelah sukses, unduh artifact **KasirKu-Cafe-Admin-APK** atau APK dari Releases.
+5. Pasang APK pada tablet yang akan menjadi server.
+
+Workflow **Build Menu Kafe Customer APK** tetap disediakan untuk menjaga proyek asli.
+Untuk pola QR meja yang terhubung ke server tablet, gunakan web menu yang disajikan
+oleh APK Owner melalui alamat IP tablet, bukan membuka Customer APK secara terpisah.
+
+### Catatan pengujian
+Paket ini mempertahankan dua workflow APK dan halaman utama proyek. Sinkronisasi
+menu customer kini melakukan pemeriksaan berkala saat server online, dan data status
+pesanan dari server menjadi sumber utama pada aplikasi Owner. Pengujian akhir tetap
+harus dilakukan pada tablet dan HP nyata di jaringan Wi-Fi yang sama.
