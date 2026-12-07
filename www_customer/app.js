@@ -83,14 +83,20 @@ async function fetchCafeMenuFromLocalServer() {
     if (res.ok) {
       const data = await res.json();
       if (data && data.shop) {
-        shopBrand = { ...shopBrand, ...data.shop };
-        saveJson('cust_cafe_brand', shopBrand);
-        renderCafeBranding();
+        const nextBrand = { ...shopBrand, ...data.shop };
+        if (JSON.stringify(nextBrand) !== JSON.stringify(shopBrand)) {
+          shopBrand = nextBrand;
+          saveJson('cust_cafe_brand', shopBrand);
+          renderCafeBranding();
+        }
       }
-      if (Array.isArray(data && data.menus) && data.menus.length > 0) {
-        menus = data.menus;
-        saveJson('cust_cafe_menus', menus);
-        renderMenus();
+      if (Array.isArray(data && data.menus)) {
+        const nextMenus = data.menus;
+        if (JSON.stringify(nextMenus) !== JSON.stringify(menus)) {
+          menus = nextMenus;
+          saveJson('cust_cafe_menus', menus);
+          renderMenus();
+        }
       }
       $('syncStatusText').textContent = '🟢 Terhubung ke Aplikasi Kasir Kafe. Pesanan langsung masuk ke dapur & kasir.';
       return;
@@ -403,9 +409,8 @@ async function checkServerAndSync(forceMenuRefresh = false) {
     reconnectDelayMs = 1500;
     setConnectionUI(true);
 
-    if (wasOffline || forceMenuRefresh) {
-      await fetchCafeMenuFromLocalServer();
-    }
+    // Always check the current menu while online: edits from Owner appear on customer screens.
+    await fetchCafeMenuFromLocalServer();
     await flushPendingQueue();
     await syncOrderStatusesFromServer();
   } catch (e) {
