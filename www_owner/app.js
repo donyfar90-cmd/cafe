@@ -134,7 +134,7 @@ async function pullOrdersFromLocalServer(silent = false) {
             map.set(so.id, so);
           } else {
             const local = map.get(so.id);
-            map.set(so.id, { ...so, ...local, status: local.status || so.status, paid: local.paid || so.paid });
+            map.set(so.id, { ...local, ...so }); // Server tablet is authoritative for status and payment.
           }
         });
         orders = Array.from(map.values()).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
