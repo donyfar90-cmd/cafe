@@ -39,7 +39,8 @@ public class CafeLocalServer extends NanoHTTPD {
     private Response json(Response.Status status, Object value) {
         Response res = newFixedLengthResponse(status, "application/json; charset=utf-8", String.valueOf(value));
         res.addHeader("Access-Control-Allow-Origin", "*");
-        res.addHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+        res.addHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, OPTIONS");
+        res.addHeader("Access-Control-Max-Age", "86400");
         res.addHeader("Access-Control-Allow-Headers", "Content-Type, Accept");
         res.addHeader("Access-Control-Allow-Private-Network", "true");
         res.addHeader("Cache-Control", "no-store");
