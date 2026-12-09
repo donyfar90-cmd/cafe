@@ -146,6 +146,13 @@
       border-top-left-radius: 22px; border-top-right-radius: 22px;
       padding: 18px 16px 24px; max-height: 85vh; overflow-y: auto;
     }
+    .status-card {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 10px;
+      background: #fcf9f7;
+    }
     .toast {
       position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
       background: #222; color: #fff; padding: 10px 16px; border-radius: 999px;
@@ -172,7 +179,7 @@
   </div>
   <div class="hero-card">
     <h2>Pilih menu favorit Anda langsung dari meja, pesanan otomatis masuk ke kasir!</h2>
-    <p id="connBannerDesc">Menghubungkan ke server lokal kasir Wi-Fi (:8080)...</p>
+    <p id="connBannerDesc">Menghubungkan ke server kasir...</p>
   </div>
 </header>
 
@@ -218,12 +225,12 @@
 <div class="modal-backdrop" id="modalConn">
   <div class="modal-sheet">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-      <h3 style="margin:0;">🌐 Alamat Server Kasir Wi-Fi</h3>
+      <h3 style="margin:0;">🌐 Alamat Server Kasir (Online / Wi-Fi)</h3>
       <button type="button" class="cat-btn" data-close="modalConn">✕</button>
     </div>
     <div class="form-group">
-      <label for="serverUrlInput">IP Kasir (:8080)</label>
-      <input type="text" id="serverUrlInput" placeholder="http://192.168.1.10:8080" />
+      <label for="serverUrlInput">URL Cloudflare Worker atau IP Kasir</label>
+      <input type="text" id="serverUrlInput" placeholder="https://kafe-nusantara.akun.workers.dev atau 192.168.1.10:8080" />
     </div>
     <button type="button" class="btn-submit" id="btnSaveServer">Simpan & Tes Koneksi</button>
   </div>
@@ -275,9 +282,24 @@
   const urlMeja = params.get('meja');
   const urlServer = params.get('server');
 
-  let serverUrl = urlServer || localStorage.getItem('kn_server_url') ||
-    (window.location.protocol === 'http:' && window.location.host ? window.location.origin : 'http://192.168.1.10:8080');
-  if (urlServer) localStorage.setItem('kn_server_url', urlServer);
+  function normalizeServerUrl(val) {
+    const raw = String(val || '').trim().replace(/\/+$/, '');
+    if (!raw) return 'http://192.168.1.10:8080';
+    if (/^https?:\/\//i.test(raw)) return raw;
+    const isIpOrLocal = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(raw) || /:\d+$/.test(raw);
+    return (isIpOrLocal ? 'http://' : 'https://') + raw;
+  }
+
+  let serverUrl = normalizeServerUrl(
+    urlServer ||
+    localStorage.getItem('kn_server_url') ||
+    localStorage.getItem('kn_lan_host') ||
+    (window.location.protocol === 'http:' && window.location.host && !window.location.hostname.endsWith('.github.io')
+      ? window.location.origin
+      : 'http://192.168.1.10:8080')
+  );
+  localStorage.setItem('kn_server_url', serverUrl);
+  localStorage.setItem('kn_lan_host', serverUrl);
 
   function showToast(msg) {
     const el = document.getElementById('toast');
@@ -286,7 +308,7 @@
     clearTimeout(window._t);
     window._t = setTimeout(() => { el.style.display = 'none'; }, 2600);
   }
-  function formatRp(n) { return 'Rp ' + (Number(n)||0).toLocaleString('id-ID'); }
+  function formatRp(n) { return 'Rp ' + (Number(n) || 0).toLocaleString('id-ID'); }
 
   function setTable(t) {
     document.getElementById('badgeTableText').textContent = t;
@@ -377,6 +399,28 @@
     `).join('');
   }
 
+  function renderOrderStatus() {
+    document.getElementById('orderCountBadge').textContent = String(myOrders.length);
+    const listEl = document.getElementById('orderStatusList');
+    if (!listEl) return;
+    if (!myOrders.length) {
+      listEl.innerHTML = '<p style="color:var(--muted); font-size:13px; text-align:center;">Belum ada pesanan dikirim dari perangkat ini.</p>';
+      return;
+    }
+    listEl.innerHTML = myOrders.map(o => `
+      <div class="status-card">
+        <div style="display:flex; justify-content:space-between; font-weight:800; font-size:13.5px; margin-bottom:4px;">
+          <span>${o.table || 'Meja'} • ${o.id}</span>
+          <span style="color:${o.status === 'Selesai' ? '#137333' : '#b25900'};">${o.status || 'Terkirim'}</span>
+        </div>
+        <div style="font-size:12px; color:var(--muted); margin-bottom:4px;">
+          ${(o.items || []).map(i => `${i.qty}x ${i.name}${i.note ? ' (' + i.note + ')' : ''}`).join(', ')}
+        </div>
+        <div style="font-size:12.5px; font-weight:700;">Total: ${formatRp(o.total)} • ${o.createdAt || ''}</div>
+      </div>
+    `).join('');
+  }
+
   document.getElementById('menuGrid').addEventListener('click', e => {
     const addId = e.target.getAttribute('data-add');
     const incId = e.target.getAttribute('data-inc');
@@ -443,153 +487,132 @@
     document.getElementById('modalStatus').classList.add('open');
   });
 
+  document.getElementById('btnSaveServer').addEventListener('click', async () => {
+    const val = document.getElementById('serverUrlInput').value.trim();
+    if (!val) return;
+    serverUrl = normalizeServerUrl(val);
+    localStorage.setItem('kn_server_url', serverUrl);
+    localStorage.setItem('kn_lan_host', serverUrl);
+    document.getElementById('modalConn').classList.remove('open');
+    await heartbeatAndSync();
+    showToast('Alamat server disimpan');
+  });
+
+  document.getElementById('btnSendOrder').addEventListener('click', async () => {
+    if (!cart.length) return;
+    const meja = document.getElementById('inputTableNo').value.trim() || 'Meja 01';
+    const customer = document.getElementById('inputCustomerName').value.trim();
+    const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
+    const items = cart.map(i => ({
+      id: i.id,
+      name: i.note ? `${i.name} (${i.note})` : i.name,
+      price: i.price,
+      qty: i.qty,
+      note: i.note || ''
+    }));
+
+    const newOrder = {
+      id: 'ORD-' + Date.now(),
+      table: meja,
+      customer,
+      items,
+      total,
+      status: 'Baru Masuk',
+      paid: false,
+      createdAt: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+    };
+
+    const btn = document.getElementById('btnSendOrder');
+    btn.disabled = true;
+    btn.textContent = 'Mengirim pesanan...';
+
+    let sentToServer = false;
+    try {
+      const res = await fetch(`${serverUrl}/api/order`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newOrder)
+      });
+      if (res.ok) sentToServer = true;
+    } catch (e) {}
+
+    // Simpan juga di localStorage & BroadcastChannel sebagai cadangan satu perangkat/tab
+    const shared = JSON.parse(localStorage.getItem('kn_shared_orders') || '[]');
+    shared.unshift(newOrder);
+    localStorage.setItem('kn_shared_orders', JSON.stringify(shared));
+    if (bc) bc.postMessage({ type: 'NEW_ORDER', order: newOrder });
+
+    myOrders.unshift(newOrder);
+    localStorage.setItem('kn_my_orders', JSON.stringify(myOrders));
+    cart = [];
+    saveCart();
+    renderOrderStatus();
+
+    showToast(sentToServer
+      ? '✅ Pesanan terkirim ke Kasir Online!'
+      : '⚠️ Tersimpan lokal (cek koneksi server kasir)');
+  });
+
   async function heartbeatAndSync() {
     const meja = document.getElementById('inputTableNo').value.trim() || 'Meja 01';
     if (bc) bc.postMessage({ type: 'CUSTOMER_HEARTBEAT', table: meja });
 
-    const btn = document.getElementById('btnCheckConn');
+    const pill = document.getElementById('btnCheckConn');
     const lbl = document.getElementById('connLabel');
     const desc = document.getElementById('connBannerDesc');
-    const clean = serverUrl.replace(/\/+$/, '');
 
     try {
-      const controller = new AbortController();
-      const t = setTimeout(() => controller.abort(), 2500);
-      const res = await fetch(`${clean}/api/heartbeat?table=${encodeURIComponent(meja)}`, { signal: controller.signal });
-      clearTimeout(t);
+      const res = await fetch(`${serverUrl}/api/status`, { cache: 'no-store' });
       if (res.ok) {
-        const data = await res.json();
-        btn.className = 'pill pill-conn online';
-        lbl.textContent = 'Kasir Online (Wi-Fi)';
-        desc.textContent = `Terhubung ke Kasir (${clean}). Pesanan langsung masuk otomatis.`;
-        if (Array.isArray(data.menuList) && data.menuList.length > 0) {
-          menuData = data.menuList;
-          localStorage.setItem('kn_menu_list', JSON.stringify(menuData));
-          renderMenu();
-        }
-        if (data.brand) {
-          localStorage.setItem('kn_brand', JSON.stringify(data.brand));
-          
-  async function syncIpFromOwner() {
-    const candidates = [];
-    const savedIp = localStorage.getItem('kn_server_ip') || localStorage.getItem('kn_lan_host');
-    if (savedIp) candidates.push('http://' + savedIp.replace(/^https?:\/\//i, '').replace(/\/$/, ''));
-    if (window.location.hostname && window.location.hostname !== 'localhost' && !window.location.hostname.endsWith('.github.io')) {
-      candidates.push('http://' + window.location.hostname + ':8080');
-    }
-    candidates.push('http://127.0.0.1:8080');
-    candidates.push('http://192.168.1.10:8080');
+        pill.className = 'pill pill-conn online';
+        lbl.textContent = serverUrl.startsWith('https://') ? 'Kasir Online' : 'Kasir LAN Online';
+        desc.textContent = `Terhubung ke server kasir (${serverUrl}) • Pesanan langsung masuk ke kasir.`;
 
-    for (const base of candidates) {
-      try {
-        const res = await fetch(base + '/api/network', { cache: 'no-store' });
-        if (res.ok) {
-          const data = await res.json();
-          const ownerIp = data.ip && data.ip !== '127.0.0.1'
-            ? `${data.ip}:${data.port || 8080}`
-            : base.replace(/^https?:\/\//i, '');
-          localStorage.setItem('kn_server_ip', ownerIp);
-          localStorage.setItem('kn_lan_host', ownerIp);
-          if (typeof serverBase !== 'undefined') serverBase = 'http://' + ownerIp;
-          if (typeof heartbeatAndSync === 'function') heartbeatAndSync();
-          alert('IP Kasir tersinkron otomatis: ' + ownerIp);
-          return ownerIp;
+        // Sinkronkan status pesanan milik pelanggan dari server
+        const ordRes = await fetch(`${serverUrl}/api/orders`, { cache: 'no-store' });
+        if (ordRes.ok) {
+          const remote = await ordRes.json();
+          if (Array.isArray(remote)) {
+            let changed = false;
+            myOrders.forEach(mo => {
+              const found = remote.find(r => r && r.id === mo.id);
+              if (found && found.status && found.status !== mo.status) {
+                mo.status = found.status;
+                changed = true;
+              }
+            });
+            if (changed) {
+              localStorage.setItem('kn_my_orders', JSON.stringify(myOrders));
+              renderOrderStatus();
+            }
+          }
         }
-      } catch (e) {}
-    }
-    const fallbackIp = localStorage.getItem('kn_lan_host') || localStorage.getItem('kn_server_ip') || '192.168.1.10:8080';
-    localStorage.setItem('kn_server_ip', fallbackIp);
-    alert('IP Kasir aktif: ' + fallbackIp);
-    return fallbackIp;
-  }
-  const btnSyncIp = document.getElementById('btnSyncKasirIp');
-  if (btnSyncIp) btnSyncIp.addEventListener('click', syncIpFromOwner);
-
-  applyBrand();
-        }
-        return true;
+        return;
       }
     } catch (e) {}
 
-    btn.className = 'pill pill-conn offline';
-    lbl.textContent = 'Atur IP Kasir';
-    desc.textContent = `Belum terhubung ke ${clean}. Klik tombol di atas untuk cek IP Kasir.`;
-    return false;
-  }
-
-  document.getElementById('btnSaveServer').addEventListener('click', async () => {
-    let val = document.getElementById('serverUrlInput').value.trim();
-    if (!val) return;
-    if (!/^https?:\/\//i.test(val)) val = 'http://' + val;
-    serverUrl = val.replace(/\/+$/, '');
-    localStorage.setItem('kn_server_url', serverUrl);
-    await heartbeatAndSync();
-    document.getElementById('modalConn').classList.remove('open');
-  });
-
-  document.getElementById('btnSendOrder').addEventListener('click', async () => {
-    if (cart.length === 0) return;
-    const meja = document.getElementById('inputTableNo').value.trim() || 'Meja 01';
-    const customer = document.getElementById('inputCustomerName').value.trim() || 'Pelanggan';
-    const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
-    const order = {
-      id: 'ORD-' + Date.now(),
-      table: meja,
-      customer,
-      items: JSON.parse(JSON.stringify(cart)),
-      total,
-      status: 'Menunggu',
-      synced: false,
-      createdAt: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
-    };
-
-    try {
-      const shared = JSON.parse(localStorage.getItem('kn_shared_orders') || '[]');
-      shared.unshift(order);
-      localStorage.setItem('kn_shared_orders', JSON.stringify(shared));
-      if (bc) bc.postMessage({ type: 'NEW_ORDER', order });
-    } catch (e) {}
-
-    try {
-      const res = await fetch(`${serverUrl.replace(/\/+$/, '')}/api/orders`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(order)
-      });
-      if (res.ok) order.synced = true;
-    } catch (e) {}
-
-    myOrders.unshift(order);
-    localStorage.setItem('kn_my_orders', JSON.stringify(myOrders));
-    cart = [];
-    saveCart();
-    document.getElementById('orderCountBadge').textContent = myOrders.length;
-    showToast(order.synced ? '✅ Pesanan masuk ke Kasir!' : '⚠️ Tersimpan lokal (cek IP Kasir)');
-    renderOrderStatus();
-    document.getElementById('modalStatus').classList.add('open');
-  });
-
-  function renderOrderStatus() {
-    document.getElementById('orderCountBadge').textContent = myOrders.length;
-    const box = document.getElementById('orderStatusList');
-    if (myOrders.length === 0) {
-      box.innerHTML = '<p style="color:var(--muted);">Belum ada pesanan.</p>';
-      return;
-    }
-    box.innerHTML = myOrders.map(o => `
-      <div style="border:1px solid var(--border); border-radius:12px; padding:10px; margin-bottom:8px;">
-        <strong>${o.table} • ${o.createdAt}</strong> (${o.synced ? '✓ Masuk Kasir' : '⏳ Lokal'})
-        <div style="font-size:12.5px; margin:4px 0;">${o.items.map(i => `${i.qty}x ${i.name}`).join(', ')}</div>
-        <strong>${formatRp(o.total)}</strong>
-      </div>
-    `).join('');
+    pill.className = 'pill pill-conn offline';
+    lbl.textContent = 'Offline / Cek Server';
+    desc.textContent = `Belum terhubung ke ${serverUrl}. Ketuk tombol status di atas untuk mengatur alamat server.`;
   }
 
   if (bc) {
     bc.onmessage = (ev) => {
-      if (ev.data && ev.data.type === 'KASIR_STATE_SYNC') {
-        if (ev.data.menuList) { menuData = ev.data.menuList; localStorage.setItem('kn_menu_list', JSON.stringify(menuData)); renderMenu(); }
-        if (ev.data.brand) { localStorage.setItem('kn_brand', JSON.stringify(ev.data.brand)); applyBrand(); }
+      const msg = ev.data || {};
+      if (msg.type === 'STATE_UPDATE') {
+        if (Array.isArray(msg.menuList)) {
+          menuData = msg.menuList;
+          renderMenu();
+        }
+        if (msg.brand) applyBrand();
+        if (Array.isArray(msg.orders)) {
+          myOrders.forEach(mo => {
+            const found = msg.orders.find(r => r && r.id === mo.id);
+            if (found && found.status) mo.status = found.status;
+          });
+          localStorage.setItem('kn_my_orders', JSON.stringify(myOrders));
+          renderOrderStatus();
+        }
       }
     };
   }
@@ -597,9 +620,9 @@
   applyBrand();
   renderMenu();
   renderCart();
-  document.getElementById('orderCountBadge').textContent = myOrders.length;
+  renderOrderStatus();
   heartbeatAndSync();
-  setInterval(heartbeatAndSync, 4000);
+  setInterval(heartbeatAndSync, 5000);
 })();
 </script>
 </body>
