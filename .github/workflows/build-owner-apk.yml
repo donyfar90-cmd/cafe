@@ -96,7 +96,7 @@ jobs:
             mkdir -p android/app/src/main/res/mipmap-${density}
             cp assets/icons/cafe-${size}.png android/app/src/main/res/mipmap-${density}/ic_launcher.png
             cp assets/icons/cafe-${size}.png android/app/src/main/res/mipmap-${density}/ic_launcher_round.png
-            cp assets/icons/cafe-${size}.png android/app/src/main/res/mipmap-${density}/ic_launcher_foreground.png
+            cp assets/icons/cafe-fg-${size}.png android/app/src/main/res/mipmap-${density}/ic_launcher_foreground.png
           done
           mkdir -p android/app/src/main/res/mipmap-anydpi-v26 android/app/src/main/res/values
           cat > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
@@ -106,7 +106,7 @@ jobs:
           </adaptive-icon>
           EOF
           cat > android/app/src/main/res/values/cafe_icon_color.xml <<'EOF'
-          <resources><color name="cafe_icon_bg">#4E2A18</color></resources>
+          <resources><color name="cafe_icon_bg">#E0348A</color></resources>
           EOF
 
       - name: Build Debug APK
