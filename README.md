@@ -70,3 +70,9 @@ Paket ini mempertahankan dua workflow APK dan halaman utama proyek. Sinkronisasi
 menu customer kini melakukan pemeriksaan berkala saat server online, dan data status
 pesanan dari server menjadi sumber utama pada aplikasi Owner. Pengujian akhir tetap
 harus dilakukan pada tablet dan HP nyata di jaringan Wi-Fi yang sama.
+
+## Kafe Nusantara Order (tampilan baru pelanggan)
+- Web pelanggan ada di `www_customer/index.html` (satu file): beranda + tab kategori, pilihan opsi menu, ringkasan pesanan (pajak 10%), pembayaran QRIS dengan timer 10 menit, riwayat & profil tamu.
+- Judul APK: **Kafe Nusantara Order**. Ikon dibuat oleh `scripts/generate-icons.py` (cangkir kopi + hati di atas latar pink).
+- Build APK pelanggan: tab Actions → **Build Menu Kafe Customer APK** → unduh artifact `Menu-Kafe-Customer-APK`. Pada APK, isi alamat server di Profil › Pengaturan (mis. `192.168.1.10:8080`).
+- QRIS: tablet menyediakan gambar QR lewat `/api/qr`. Untuk QRIS toko asli, isi `shop.qris` (URL/data gambar QRIS statis toko) pada data brand dari Owner.
