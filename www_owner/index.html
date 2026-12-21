@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Kafe Nusantara - Owner & Kasir Online / LAN</title>
+  <title>Kafe Nusantara - Owner & Kasir LAN :8080</title>
   <style>
     :root {
       --bg: #f6efe9;
@@ -135,7 +135,7 @@
     .stat-label { font-size: 12px; color: var(--muted); font-weight: 600; }
     .stat-value { font-size: 23px; font-weight: 800; margin-top: 6px; color: var(--text); }
 
-    /* Navigation Tabs */
+    /* Navigation Tabs (Scrollable & 100% Clickable) */
     .nav-tabs {
       display: flex;
       gap: 8px;
@@ -334,7 +334,6 @@
       z-index: 200; display: none;
     }
   </style>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
 <body>
 
@@ -344,23 +343,23 @@
   <div class="logo-box" id="headerLogoBox">☕</div>
   <div>
     <h1 class="cafe-title" id="headerCafeName">Kafe Nusantara</h1>
-    <div class="cafe-sub" id="headerCafeSub">Sistem Kasir Kafe, QR Meja Online / LAN & Nota</div>
+    <div class="cafe-sub" id="headerCafeSub">Sistem Kasir Kafe, QR Meja Web Lokal & Nota</div>
   </div>
 </header>
 
 <!-- Status Online & Koneksi Customer -->
 <section class="conn-card">
   <div class="conn-row">
-    <span class="status-pill online" id="serverStatusPill">🟢 <span id="serverStatusText">Owner + Kasir + Web Online / LAN</span></span>
+    <span class="status-pill online" id="serverStatusPill">🟢 <span id="serverStatusText">Owner + Kasir + Web Lokal :8080</span></span>
     <span class="cust-pill" id="customerStatusPill">📱 <span id="customerConnText">Customer: Siap Terhubung</span></span>
   </div>
   <div class="conn-meta">
-    <span>Server: <strong id="displayServerIp">-</strong></span>
+    <span>IP Server LAN: <strong id="displayServerIp">192.168.1.10:8080</strong></span>
     <span>Sync Terakhir: <strong id="lastSyncTime">-</strong></span>
   </div>
   <div class="action-mini-row">
     <button type="button" class="btn-outline" id="btnCheckNow">🔄 Cek Pesanan Meja</button>
-    <button type="button" class="btn-outline" id="btnOpenIpModal">🌐 Atur Server & Link QR Customer</button>
+    <button type="button" class="btn-outline" id="btnOpenIpModal">🌐 Atur IP & Link QR Customer</button>
     <button type="button" class="btn-outline" id="btnOpenCustomerPreview">📲 Buka Web Customer</button>
   </div>
 </section>
@@ -377,7 +376,7 @@
   </div>
 </section>
 
-<!-- Menu Navigasi Utama -->
+<!-- Menu Navigasi Utama (Semua Bisa Dioperasikan) -->
 <nav class="nav-tabs" id="mainNavTabs">
   <button type="button" class="nav-btn active" data-tab="tabOrders">🛎️ Pesanan Meja (<span id="tabOrderBadge">0</span>)</button>
   <button type="button" class="nav-btn" data-tab="tabPos">🧾 Kasir Langsung</button>
@@ -392,7 +391,7 @@
     <h2 class="panel-title">Pesanan Pelanggan (Scan QR Meja)</h2>
     <p class="panel-desc">Pesanan dari web customer otomatis masuk ke sini. Klik <b>Antar & Cetak Nota</b> untuk mengantar pesanan sekaligus menyelesaikan transaksi.</p>
     <label style="font-size:13px; font-weight:700; display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
-      <input type="checkbox" id="chkAutoSync" checked /> Auto-Cek 4 dtk (Sinkron Online / LAN)
+      <input type="checkbox" id="chkAutoSync" checked /> Auto-Cek 4 dtk (Sinkron LAN)
     </label>
     <div id="incomingOrdersList"></div>
   </div>
@@ -452,6 +451,12 @@
       <label for="newMenuDesc">Deskripsi Singkat</label>
       <input type="text" id="newMenuDesc" placeholder="Espresso dengan sirup pandan & susu segar" />
     </div>
+    <div class="form-group">
+      <label for="newMenuImage">Foto Menu (Opsional)</label>
+      <input type="file" id="newMenuImage" accept="image/*" />
+      <img id="newMenuImagePreview" alt="Preview foto menu" style="display:none;width:100%;max-height:150px;object-fit:cover;border-radius:10px;margin-top:8px;" />
+      <small style="color:var(--muted);">Foto akan diperkecil otomatis agar sinkron melalui Wi-Fi lebih ringan.</small>
+    </div>
     <button type="button" class="btn-primary" id="btnAddMenu">Simpan Menu ke Daftar</button>
   </div>
 
@@ -497,23 +502,19 @@
   </div>
 </section>
 
-<!-- MODAL ATUR SERVER & QR CUSTOMER -->
+<!-- MODAL ATUR IP & QR CUSTOMER -->
 <div class="modal-backdrop" id="modalIpQr">
   <div class="modal-box">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-      <h3 style="margin:0;">🌐 Server Online / LAN & QR Customer</h3>
+      <h3 style="margin:0;">🌐 Koneksi Wi-Fi LAN & QR Customer</h3>
       <button type="button" class="btn-outline" id="btnCloseIpModal">✕</button>
     </div>
     <div class="form-group">
-      <label for="inputLanIp">URL Cloudflare Worker atau IP Wi-Fi Kasir</label>
-      <input type="text" id="inputLanIp" placeholder="https://kafe-nusantara.akun.workers.dev atau 192.168.1.10:8080" />
-    </div>
-    <div class="form-group">
-      <label for="inputAdminToken">Token Owner (ADMIN_TOKEN di Cloudflare, kosongkan bila tidak dipakai)</label>
-      <input type="password" id="inputAdminToken" autocomplete="off" />
+      <label for="inputLanIp">IP Wi-Fi HP Kasir (Port 8080)</label>
+      <input type="text" id="inputLanIp" placeholder="192.168.1.10:8080" />
     </div>
     <p style="font-size:12px; color:var(--muted); line-height:1.45;">
-      Masukkan URL <b>Cloudflare Worker (https://...)</b> untuk mode online, atau IP Wi-Fi lokal untuk mode LAN. QR di bawah otomatis mengarah ke halaman customer dengan server tersebut:
+      Gunakan link di bawah ini untuk QR Meja Pelanggan agar status <b>Kasir Online (Wi-Fi)</b> aktif dan pesanan langsung masuk:
     </p>
     <div style="margin:10px 0;">
       <label for="qrTableCount">Jumlah meja yang dibuatkan QR</label>
@@ -521,7 +522,7 @@
     </div>
     <div id="qrUrlPreview" style="background:#f6efe9; padding:10px; border-radius:10px; font-size:12px; word-break:break-all; font-family:monospace; margin-bottom:10px;"></div>
     <div id="qrCodesGrid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0;"></div>
-    <button type="button" class="btn-primary" id="btnSaveIpAndCopy">Simpan Server & Salin Link Meja 01</button>
+    <button type="button" class="btn-primary" id="btnSaveIpAndCopy">Simpan IP & Salin Link Meja 01</button>
   </div>
 </div>
 
@@ -555,37 +556,15 @@
     { id: 'm10', name: 'Kentang Goreng & Sosis', cat: 'Snack', tag: 'Sharing', price: 20000, icon: '🍟', desc: 'Kentang goreng renyah disajikan bersama sosis panggang.', available: true }
   ];
 
-  const urlParams = new URLSearchParams(window.location.search);
-  const queryServer = urlParams.get('server');
-  if (queryServer) {
-    localStorage.setItem('kn_lan_host', queryServer.trim().replace(/\/+$/, ''));
-  }
-
   let menuList = JSON.parse(localStorage.getItem('kn_menu_list') || 'null') || DEFAULT_MENU;
   let orders = JSON.parse(localStorage.getItem('kn_shared_orders') || '[]');
   let brand = JSON.parse(localStorage.getItem('kn_brand') || 'null') || {
     name: 'Kafe Nusantara',
-    sub: 'Sistem Kasir Kafe, QR Meja Online / LAN & Nota',
+    sub: 'Sistem Kasir Kafe, QR Meja Web Lokal & Nota',
     emoji: '☕',
     logoData: ''
   };
-  const DEFAULT_SERVER = 'https://cafe-online-mido.kolekmsj.workers.dev';
-  const isLoopback = v => !v || /^(https?:\/\/)?(127\.|localhost|0\.0\.0\.0)/i.test(String(v).trim());
-  let lanHost = localStorage.getItem('kn_lan_host');
-  if (isLoopback(lanHost)) { lanHost = DEFAULT_SERVER; localStorage.setItem('kn_lan_host', lanHost); }
-  let adminToken = localStorage.getItem('kn_admin_token') || '';
-
-  // Sertakan token Owner otomatis ke server (Cloudflare Worker)
-  const _fetch = window.fetch.bind(window);
-  window.fetch = (input, init = {}) => {
-    try {
-      const u = typeof input === 'string' ? input : input.url;
-      if (adminToken && u.startsWith(normalizeServerUrl(lanHost))) {
-        init = { ...init, headers: { ...(init.headers || {}), Authorization: 'Bearer ' + adminToken } };
-      }
-    } catch (e) {}
-    return _fetch(input, init);
-  };
+  let lanHost = localStorage.getItem('kn_lan_host') || '127.0.0.1:8080';
   let posCart = [];
   let lastReceiptText = '';
   let connectedCustomers = new Set();
@@ -604,23 +583,46 @@
     return 'Rp ' + (Number(n) || 0).toLocaleString('id-ID');
   }
 
-  function normalizeServerUrl(val) {
-    const raw = String(val || '').trim().replace(/\/+$/, '');
-    if (!raw || isLoopback(raw)) return DEFAULT_SERVER;
-    if (/^https?:\/\//i.test(raw)) return raw;
-    // Domain publik / workers.dev gunakan https://, IP lokal gunakan http://
-    const isIpOrLocal = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(raw) || /:\d+$/.test(raw);
-    return (isIpOrLocal ? 'http://' : 'https://') + raw;
+  function cleanHost(val) {
+    return String(val || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
   }
 
   function getServerBaseUrl() {
-    return normalizeServerUrl(lanHost);
+    if (window.location.protocol === 'http:' && window.location.host &&
+        !window.location.hostname.endsWith('.github.io') &&
+        !(window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ) {
+      return window.location.origin;
+    }
+    if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+      return 'http://127.0.0.1:8080';
+    }
+    const h = cleanHost(lanHost);
+    return h ? ('http://' + h) : 'http://127.0.0.1:8080';
   }
 
-  function getCustomerPageBase() {
-    // Jika dibuka di GitHub Pages / web hosting, arahkan ke customer.html di folder yang sama; jika di server LAN, arahkan ke server LAN
-    // Worker Cloudflare dan server LAN sama-sama menyajikan /customer.html
-    return `${getServerBaseUrl()}/customer.html`;
+  let writeRevision = 0;
+  let postedRevision = 0;
+  let syncWrite = null;
+
+  function syncSavedState() {
+    if (syncWrite) return syncWrite;
+    if (postedRevision === writeRevision) return Promise.resolve(true);
+    const revision = writeRevision;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    syncWrite = fetch('http://127.0.0.1:8080/api/sync-state', {
+      method: 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8' },
+      body: JSON.stringify({ brand, menuList, orders }), cache: 'no-store',
+      signal: controller.signal
+    }).then(res => {
+      if (!res.ok) return false;
+      postedRevision = revision;
+      return true;
+    }).catch(() => false).finally(() => {
+      clearTimeout(timer);
+      syncWrite = null;
+    }).then(ok => ok && writeRevision !== revision ? syncSavedState() : ok);
+    return syncWrite;
   }
 
   function saveAllLocal() {
@@ -631,27 +633,22 @@
     if (bc) {
       bc.postMessage({ type: 'STATE_UPDATE', brand, menuList, orders });
     }
-    pushStateToServer();
+    writeRevision += 1;
+    return syncSavedState();
   }
 
-  let _pushTimer = null;
-  function pushStateToServer() {
-    clearTimeout(_pushTimer);
-    _pushTimer = setTimeout(async () => {
-      try {
-        const r = await fetch(`${getServerBaseUrl()}/api/sync`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ brand, menuList })
-        });
-        if (r.status === 401) showToast('Token Owner salah / belum diisi (Atur Server)');
-      } catch (e) {}
-    }, 600);
+  function showMenuSaved(sync, label) {
+    showToast(label + ' disimpan di perangkat.');
+    const revision = writeRevision;
+    sync.then(ok => {
+      if (revision !== writeRevision || ok) return;
+      showToast(label + ' tersimpan. Sinkronisasi Wi-Fi akan dicoba lagi.');
+    });
   }
 
   function renderBrand() {
     document.getElementById('headerCafeName').textContent = brand.name || 'Kafe Nusantara';
-    document.getElementById('headerCafeSub').textContent = brand.sub || 'Sistem Kasir Kafe, QR Meja Online / LAN & Nota';
+    document.getElementById('headerCafeSub').textContent = brand.sub || 'Sistem Kasir Kafe, QR Meja Web Lokal & Nota';
     document.getElementById('brandNameInput').value = brand.name || 'Kafe Nusantara';
     document.getElementById('brandSubInput').value = brand.sub || '';
     document.getElementById('brandEmojiInput').value = brand.emoji || '☕';
@@ -661,88 +658,50 @@
     } else {
       logoBox.textContent = brand.emoji || '☕';
     }
-    document.getElementById('displayServerIp').textContent = getServerBaseUrl();
+    document.getElementById('displayServerIp').textContent = cleanHost(lanHost) || '127.0.0.1:8080';
   }
 
-  function drawFallbackQrBox(holder, text) {
-    if (!holder) return;
-    holder.innerHTML = '';
-    if (typeof QRCode !== 'undefined') {
-      try {
-        new QRCode(holder, {
-          text: text,
-          width: 136,
-          height: 136,
-          correctLevel: QRCode.CorrectLevel.M
-        });
-        return;
-      } catch (e) {}
-    }
-    const size = 21;
-    let hash = 2166136261;
-    for (let i = 0; i < text.length; i++) {
-      hash ^= text.charCodeAt(i);
-      hash = Math.imul(hash, 16777619);
-    }
-    const cell = 6;
-    const dim = size * cell;
-    const rects = [];
-    const isFinder = (r, c) =>
-      (r < 7 && c < 7) || (r < 7 && c >= size - 7) || (r >= size - 7 && c < 7);
-    const inFinderSolid = (r, c) => {
-      const checkBox = (br, bc) => {
-        const dr = r - br, dc = c - bc;
-        if (dr < 0 || dr > 6 || dc < 0 || dc > 6) return null;
-        if (dr === 0 || dr === 6 || dc === 0 || dc === 6) return true;
-        if (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4) return true;
-        return false;
-      };
-      return checkBox(0, 0) ?? checkBox(0, size - 7) ?? checkBox(size - 7, 0);
-    };
-    for (let r = 0; r < size; r++) {
-      for (let c = 0; c < size; c++) {
-        let dark = false;
-        if (isFinder(r, c)) {
-          dark = Boolean(inFinderSolid(r, c));
-        } else {
-          const bit = ((hash >>> ((r * size + c) % 24)) ^ (r * 13 + c * 7)) & 1;
-          dark = bit === 1;
-        }
-        if (dark) {
-          rects.push(`<rect x="${c * cell}" y="${r * cell}" width="${cell}" height="${cell}" fill="#1f140e"/>`);
-        }
-      }
-    }
-    holder.innerHTML = `<svg width="136" height="136" viewBox="0 0 ${dim} ${dim}" style="display:block;background:#fff;border-radius:8px;padding:4px;">${rects.join('')}</svg>`;
+  function customerHost(value) {
+    const match = /^(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})(?::(\d{1,5}))?$/.exec(cleanHost(value));
+    if (!match || match[1].split('.').some(part => Number(part) > 255 || String(Number(part)) !== part)) return '';
+    const port = Number(match[2] || 8080);
+    if (/^(127|0)\./.test(match[1]) || port < 1 || port > 65535) return '';
+    return match[1] + ':' + port;
+  }
+
+  function customerUrl(base, table) {
+    return base + '/customer.html?meja=' + encodeURIComponent('Meja ' + table);
   }
 
   function renderTableQrCards() {
-    const rawInput = document.getElementById('inputLanIp').value || lanHost;
-    const serverUrl = normalizeServerUrl(rawInput);
+    const host = customerHost(document.getElementById('inputLanIp').value);
     const count = Math.max(1, Math.min(50, Number(document.getElementById('qrTableCount').value || 8)));
     const grid = document.getElementById('qrCodesGrid');
     const preview = document.getElementById('qrUrlPreview');
     if (preview) {
-      preview.textContent = `Alamat server aktif: ${serverUrl}`;
+      preview.textContent = host
+        ? `Alamat server: http://${host}. Sambungkan HP Customer ke Wi-Fi yang sama.`
+        : 'IP Wi-Fi belum tersedia. Sambungkan tablet ke Wi-Fi atau aktifkan hotspot, lalu buka ulang dialog ini.';
     }
     if (!grid) return;
-    const custBase = getCustomerPageBase();
+    if (!host) { grid.innerHTML = ''; return; }
     const cards = [];
     for (let i = 1; i <= count; i++) {
       const table = String(i).padStart(2, '0');
-      const url = `${custBase}?meja=Meja%20${table}&server=${encodeURIComponent(serverUrl)}`;
-      const qr = `${serverUrl}/api/qr?text=${encodeURIComponent(url)}`;
+      const url = customerUrl('http://' + host, table);
+      const qr = `http://127.0.0.1:8080/api/qr?text=${encodeURIComponent(url)}`;
       cards.push(`<div style="background:#fff;border:1px solid #eadbd0;border-radius:12px;padding:9px;text-align:center;min-width:0;"><b>Meja ${table}</b><div id="qrBox_${table}" style="width:140px;height:140px;margin:6px auto;display:flex;align-items:center;justify-content:center;"><img src="${qr}" alt="QR Meja ${table}" style="width:100%;height:100%;object-fit:contain;display:block"/></div><div style="font-size:10px;word-break:break-all;color:#6b5549">${url}</div><button type="button" class="btn-outline" data-copy-table-url="${url}" style="margin-top:6px;width:100%">Salin Link</button></div>`);
     }
     grid.innerHTML = cards.join('');
 
     for (let i = 1; i <= count; i++) {
       const table = String(i).padStart(2, '0');
-      const url = `${custBase}?meja=Meja%20${table}&server=${encodeURIComponent(serverUrl)}`;
       const holder = document.getElementById(`qrBox_${table}`);
       const img = holder ? holder.querySelector('img') : null;
       if (holder && img) {
-        const applyLocalFallback = () => drawFallbackQrBox(holder, url);
+        const applyLocalFallback = () => {
+          holder.textContent = 'QR belum tersedia. Buka ulang dialog atau gunakan Salin Link.';
+        };
         img.addEventListener('error', applyLocalFallback, { once: true });
         if (img.complete && img.naturalWidth === 0) {
           applyLocalFallback();
@@ -753,8 +712,14 @@
     grid.querySelectorAll('[data-copy-table-url]').forEach(btn => {
       btn.addEventListener('click', () => {
         const value = btn.getAttribute('data-copy-table-url');
-        if (navigator.clipboard) navigator.clipboard.writeText(value).catch(() => {});
-        showToast('Link QR meja disalin');
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(value).then(
+            () => showToast('Link QR meja disalin'),
+            () => window.prompt('Salin link QR meja:', value)
+          );
+        } else {
+          window.prompt('Salin link QR meja:', value);
+        }
       });
     });
   }
@@ -871,7 +836,8 @@
     const grid = document.getElementById('posMenuGrid');
     grid.innerHTML = menuList.filter(m => m.available !== false).map(m => `
       <button type="button" class="pos-item" data-pos-id="${m.id}">
-        <div style="font-weight:800; font-size:13px;">${m.icon || '☕'} ${m.name}</div>
+        ${m.imageData ? `<img src="${m.imageData}" alt="${m.name}" style="width:100%;height:76px;object-fit:cover;border-radius:8px;margin-bottom:6px;" />` : ''}
+        <div style="font-weight:800; font-size:13px;">${m.imageData ? '' : (m.icon || '☕')} ${m.name}</div>
         <div style="font-size:12px; color:var(--primary); font-weight:700; margin-top:4px;">${formatRp(m.price)}</div>
       </button>
     `).join('');
@@ -902,6 +868,36 @@
     cartEl.innerHTML = posCart.map(i => `<div>• ${i.qty}x ${i.name} — <b>${formatRp(i.price * i.qty)}</b></div>`).join('');
   }
 
+  let newMenuImageData = '';
+  function readMenuImage(file) {
+    return new Promise((resolve, reject) => {
+      if (!file) return resolve('');
+      if (!file.type || !file.type.startsWith('image/')) return reject(new Error('File harus berupa gambar'));
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Gagal membaca gambar'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Gambar tidak dapat dibuka'));
+        img.onload = () => {
+          const maxSide = 640;
+          const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          let result = canvas.toDataURL('image/jpeg', 0.75);
+          if (result.length > 90000) result = canvas.toDataURL('image/jpeg', 0.50);
+          if (!/^data:image\/jpeg;base64,/.test(result) || result.length > 90000) {
+            return reject(new Error('Foto terlalu besar. Coba pilih foto yang lebih kecil.'));
+          }
+          resolve(result);
+        };
+        img.src = String(reader.result || '');
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
   function renderManageMenu() {
     const el = document.getElementById('manageMenuList');
     if (!menuList.length) {
@@ -910,13 +906,38 @@
     }
     el.innerHTML = menuList.map(m => `
       <div class="menu-manage-item">
-        <div>
-          <div style="font-weight:800; font-size:13.5px;">${m.icon || '☕'} ${m.name}</div>
-          <div style="font-size:12px; color:var(--muted);">${m.cat} • ${formatRp(m.price)}</div>
+        <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
+          ${m.imageData ? `<img src="${m.imageData}" alt="${m.name}" style="width:64px;height:64px;object-fit:cover;border-radius:9px;flex-shrink:0;" />` : `<div style="width:64px;height:64px;display:grid;place-items:center;background:#f6efe9;border-radius:9px;font-size:25px;flex-shrink:0;">${m.icon || '☕'}</div>`}
+          <div style="min-width:0;">
+            <div style="font-weight:800; font-size:13.5px;">${m.name}</div>
+            <div style="font-size:12px; color:var(--muted);">${m.cat} • ${formatRp(m.price)}</div>
+            <label style="display:block;font-size:11px;margin-top:5px;">Ganti/tambah foto <input type="file" accept="image/*" data-menu-image="${m.id}" style="max-width:170px;font-size:11px;"></label>
+            ${m.imageData ? `<button type="button" class="btn-outline" data-remove-image="${m.id}">Hapus foto</button>` : ''}
+          </div>
         </div>
         <button type="button" class="btn-danger-soft" data-del-menu="${m.id}">Hapus</button>
       </div>
     `).join('');
+
+    el.querySelectorAll('[data-menu-image]').forEach(input => {
+      input.addEventListener('change', async () => {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        try {
+          const data = await readMenuImage(file);
+          const item = menuList.find(x => x.id === input.getAttribute('data-menu-image'));
+          if (!item) return;
+          updateMenuImage(item, data);
+        } catch (err) { showToast(err.message || 'Gagal memproses foto'); }
+      });
+    });
+
+    el.querySelectorAll('[data-remove-image]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const item = menuList.find(x => x.id === btn.dataset.removeImage);
+        if (item) updateMenuImage(item, '');
+      });
+    });
 
     el.querySelectorAll('[data-del-menu]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -930,7 +951,43 @@
     });
   }
 
+  function updateMenuImage(item, data) {
+    const original = item.imageData;
+    if (data) item.imageData = data;
+    else delete item.imageData;
+    let sync;
+    try {
+      sync = saveAllLocal();
+    } catch (err) {
+      if (original) item.imageData = original;
+      else delete item.imageData;
+      showToast('Foto belum tersimpan. Penyimpanan perangkat mungkin penuh.');
+      return;
+    }
+    renderManageMenu();
+    renderPos();
+    showMenuSaved(sync, data ? 'Foto baru' : 'Perubahan foto');
+  }
+
+  async function refreshDetectedServerIp() {
+    try {
+      const response = await fetch('http://127.0.0.1:8080/api/network', { cache: 'no-store' });
+      if (!response.ok) return null;
+      const network = await response.json();
+      if (network.ip && network.ip !== '127.0.0.1') {
+        lanHost = `${network.ip}:${network.port || 8080}`;
+        localStorage.setItem('kn_lan_host', lanHost);
+        document.getElementById('displayServerIp').textContent = lanHost;
+        const input = document.getElementById('inputLanIp');
+        if (input) input.value = lanHost;
+        return lanHost;
+      }
+    } catch (e) {}
+    return null;
+  }
+
   async function syncFromNetwork(manual) {
+    await refreshDetectedServerIp();
     const base = getServerBaseUrl();
     try {
       const res = await fetch(`${base}/api/orders`, { cache: 'no-store' });
@@ -953,14 +1010,15 @@
       const stRes = await fetch(`${base}/api/status`, { cache: 'no-store' });
       if (stRes.ok) {
         const st = await stRes.json();
-        document.getElementById('serverStatusPill').className = 'status-pill online';
-        document.getElementById('serverStatusText').textContent = base.startsWith('https://')
-          ? 'Owner + Kasir Online (Cloudflare)'
-          : 'Owner + Kasir + Web Lokal :8080';
+        if (st.ip && st.ip !== '127.0.0.1') {
+          lanHost = `${st.ip}:${st.port || 8080}`;
+          localStorage.setItem('kn_lan_host', lanHost);
+          document.getElementById('displayServerIp').textContent = lanHost;
+        }
         const activeCust = Number(st.activeCustomers || connectedCustomers.size || 0);
         document.getElementById('customerConnText').textContent = activeCust > 0
           ? `Customer: ${activeCust} Meja Aktif`
-          : 'Customer: Terhubung';
+          : 'Customer: Siap Terhubung';
       }
       document.getElementById('lastSyncTime').textContent = new Date().toLocaleTimeString('id-ID');
       if (manual) showToast('Sinkronisasi selesai');
@@ -1014,6 +1072,21 @@
     openReceiptModal(newOrder, payVal > 0 ? payVal : undefined);
   });
 
+  // Preview foto menu baru
+  document.getElementById('newMenuImage').addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    const preview = document.getElementById('newMenuImagePreview');
+    const add = document.getElementById('btnAddMenu');
+    add.disabled = true;
+    e.target.disabled = true;
+    try {
+      newMenuImageData = file ? await readMenuImage(file) : '';
+      preview.src = newMenuImageData;
+      preview.style.display = newMenuImageData ? 'block' : 'none';
+    } catch (err) { newMenuImageData = ''; e.target.value = ''; preview.style.display = 'none'; showToast(err.message || 'Gagal membaca foto'); }
+    finally { add.disabled = false; e.target.disabled = false; }
+  });
+
   // Add menu
   document.getElementById('btnAddMenu').addEventListener('click', () => {
     const name = document.getElementById('newMenuName').value.trim();
@@ -1031,15 +1104,27 @@
       price,
       desc: desc || 'Menu spesial Kafe Nusantara',
       icon: cat === 'Makanan' ? '🍛' : (cat === 'Snack' ? '🥐' : '☕'),
-      available: true
+      available: true,
+      ...(newMenuImageData ? { imageData: newMenuImageData } : {})
     });
+    let sync;
+    try {
+      sync = saveAllLocal();
+    } catch (err) {
+      menuList.pop();
+      showToast('Menu belum tersimpan. Coba kurangi ukuran foto.');
+      return;
+    }
+    newMenuImageData = '';
+    document.getElementById('newMenuImage').value = '';
+    document.getElementById('newMenuImagePreview').src = '';
+    document.getElementById('newMenuImagePreview').style.display = 'none';
     document.getElementById('newMenuName').value = '';
     document.getElementById('newMenuPrice').value = '';
     document.getElementById('newMenuDesc').value = '';
-    saveAllLocal();
     renderManageMenu();
     renderPos();
-    showToast('Menu ditambahkan');
+    showMenuSaved(sync, 'Menu baru');
   });
 
   // Brand save
@@ -1072,9 +1157,9 @@
   });
 
   // IP & QR Modal
-  document.getElementById('btnOpenIpModal').addEventListener('click', () => {
+  document.getElementById('btnOpenIpModal').addEventListener('click', async () => {
+    await refreshDetectedServerIp();
     document.getElementById('inputLanIp').value = lanHost;
-    document.getElementById('inputAdminToken').value = adminToken;
     renderTableQrCards();
     document.getElementById('modalIpQr').classList.add('open');
   });
@@ -1084,26 +1169,21 @@
     document.getElementById('modalIpQr').classList.remove('open');
   });
   document.getElementById('btnSaveIpAndCopy').addEventListener('click', () => {
-    const raw = document.getElementById('inputLanIp').value.trim().replace(/\/+$/, '');
-    if (!raw) return;
-    lanHost = normalizeServerUrl(raw);
+    const val = customerHost(document.getElementById('inputLanIp').value);
+    if (!val) { showToast('Isi alamat IPv4 Wi-Fi tablet yang valid'); return; }
+    lanHost = val;
     localStorage.setItem('kn_lan_host', lanHost);
-    adminToken = document.getElementById('inputAdminToken').value.trim();
-    localStorage.setItem('kn_admin_token', adminToken);
-    pushStateToServer();
     renderBrand();
-    const custBase = getCustomerPageBase();
-    const link = `${custBase}?meja=Meja%2001&server=${encodeURIComponent(lanHost)}`;
+    const link = customerUrl('http://' + lanHost, '01');
     if (navigator.clipboard) navigator.clipboard.writeText(link).catch(() => {});
     document.getElementById('modalIpQr').classList.remove('open');
-    showToast('✅ Server disimpan & Link QR Meja 01 disalin!');
+    showToast('✅ IP disimpan & Link QR Customer disalin!');
     syncFromNetwork(false);
   });
 
   document.getElementById('btnOpenCustomerPreview').addEventListener('click', () => {
-    const srv = getServerBaseUrl();
-    const custBase = getCustomerPageBase();
-    window.open(`${custBase}?meja=Meja%2001&server=${encodeURIComponent(srv)}`, '_blank');
+    const base = getServerBaseUrl();
+    window.open(customerUrl(base, '01'), '_blank');
   });
 
   document.getElementById('btnCheckNow').addEventListener('click', () => syncFromNetwork(true));
@@ -1140,12 +1220,15 @@
   renderPos();
   renderManageMenu();
   renderOrdersAndStats();
+  // Muatkan keadaan awal Owner ke server lokal supaya Customer menerima data yang tersimpan.
+  saveAllLocal();
   syncFromNetwork(false);
+  refreshDetectedServerIp();
   setInterval(() => {
-    if (document.getElementById('chkAutoSync').checked) {
-      syncFromNetwork(false);
-    }
-  }, 4000);
+    syncSavedState();
+    refreshDetectedServerIp();
+    if (document.getElementById('chkAutoSync').checked) syncFromNetwork(false);
+  }, 5000);
 })();
 </script>
 </body>
