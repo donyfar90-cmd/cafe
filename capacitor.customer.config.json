@@ -1,6 +1,6 @@
 {
   "appId": "com.kasirku.cafe.menu",
-  "appName": "Kafe Nusantara Order",
+  "appName": "Menu Kafe Self-Order",
   "webDir": "www_customer",
   "bundledWebRuntime": false,
   "server": {

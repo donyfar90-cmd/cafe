@@ -71,8 +71,9 @@ menu customer kini melakukan pemeriksaan berkala saat server online, dan data st
 pesanan dari server menjadi sumber utama pada aplikasi Owner. Pengujian akhir tetap
 harus dilakukan pada tablet dan HP nyata di jaringan Wi-Fi yang sama.
 
-## Kafe Nusantara Order (tampilan baru pelanggan)
-- Web pelanggan ada di `www_customer/index.html` (satu file): beranda + tab kategori, pilihan opsi menu, ringkasan pesanan (pajak 10%), pembayaran QRIS dengan timer 10 menit, riwayat & profil tamu.
-- Judul APK: **Kafe Nusantara Order**. Ikon dibuat oleh `scripts/generate-icons.py` (cangkir kopi + hati di atas latar pink).
-- Build APK pelanggan: tab Actions → **Build Menu Kafe Customer APK** → unduh artifact `Menu-Kafe-Customer-APK`. Pada APK, isi alamat server di Profil › Pengaturan (mis. `192.168.1.10:8080`).
-- QRIS: tablet menyediakan gambar QR lewat `/api/qr`. Untuk QRIS toko asli, isi `shop.qris` (URL/data gambar QRIS statis toko) pada data brand dari Owner.
+## Tambahan pada paket pengembangan (2026-12)
+
+- Aplikasi Owner memperbarui alamat IP LAN dari endpoint server lokal `/api/network` secara otomatis saat aplikasi berjalan. Alamat ini digunakan untuk tautan dan QR meja; kolom IP tetap tersedia sebagai cadangan.
+- Foto menu dapat dipilih saat menambah menu atau ditambahkan/diganti dari daftar menu. Foto diperkecil menjadi JPEG di perangkat sebelum disimpan sebagai `imageData`, lalu disinkronkan ke server lokal bersama data menu.
+- Halaman Customer menampilkan foto menu jika tersedia dan tetap memakai ikon bawaan untuk menu tanpa foto.
+- File asli lain dan struktur aplikasi dipertahankan; paket ini merupakan salinan pengembangan, bukan pengganti ZIP sumber.
