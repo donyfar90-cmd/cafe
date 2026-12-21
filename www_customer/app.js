@@ -4,6 +4,11 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 }[c]));
 
+function menuPhoto(value) {
+  const data = String(value || '');
+  return /^data:image\/(?:jpeg|png|webp|gif);base64,[a-z0-9+/]+={0,2}$/i.test(data) ? data : '';
+}
+
 function loadJson(key, fallback) {
   try {
     const raw = localStorage.getItem(key);
@@ -102,7 +107,7 @@ async function fetchCafeMenuFromLocalServer() {
       return;
     }
   } catch (e) {}
-  $('syncStatusText').textContent = 'Menu siap dipesan. Pastikan terhubung ke Wi-Fi Kafe.';
+  $('syncStatusText').textContent = 'Menu belum bisa diperbarui. Pastikan HP terhubung ke Wi-Fi kafe.';
 }
 
 function renderMenus() {
@@ -119,11 +124,14 @@ function renderMenus() {
     return;
   }
 
-  $('menuGrid').innerHTML = list.map(m => `
+  $('menuGrid').innerHTML = list.map(m => {
+      const photo = menuPhoto(m.imageData);
+      return `
     <article class="exclusive-card">
       <div>
+        ${photo ? `<img class="dish-photo" src="${photo}" alt="${esc(m.name)}" loading="lazy">` : ''}
         <div class="card-top">
-          <div class="dish-icon">${esc(m.icon || '☕')}</div>
+          ${photo ? '' : `<div class="dish-icon">${esc(m.icon || '☕')}</div>`}
           <span class="badge">${esc(m.badge || m.category || 'Menu')}</span>
         </div>
         <h3 class="dish-title">${esc(m.name)}</h3>
@@ -134,7 +142,7 @@ function renderMenus() {
         <button class="add-btn" type="button" data-id="${esc(m.id)}">+ Pilih</button>
       </div>
     </article>
-  `).join('');
+  `; }).join('');
 
   document.querySelectorAll('.add-btn').forEach(btn => {
     btn.onclick = () => {
@@ -233,7 +241,7 @@ $('submitTableOrderBtn').onclick = async () => {
   try {
     const res = await fetch('/api/order', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json; charset=UTF-8' },
       body: JSON.stringify(orderPayload)
     });
     if (!res.ok) throw new Error('Server error');
@@ -342,7 +350,6 @@ renderHistory();
 
 let isServerOnline = false;
 let reconnectTimer = null;
-let reconnectDelayMs = 1500;
 let pendingQueue = loadJson('cust_pending_orders', []);
 
 function setConnectionUI(online, detailMsg = '') {
@@ -375,7 +382,7 @@ async function flushPendingQueue() {
     try {
       const res = await fetch('/api/order', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json; charset=UTF-8' },
         body: JSON.stringify(ord)
       });
       if (!res.ok) throw new Error('Failed');
@@ -397,16 +404,17 @@ async function flushPendingQueue() {
   }
 }
 
-async function checkServerAndSync(forceMenuRefresh = false) {
+let syncInProgress = false;
+async function checkServerAndSync() {
+  if (syncInProgress) return;
+  syncInProgress = true;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 2500);
   try {
-    const pingRes = await fetch('/api/ping', { cache: 'no-store', signal: controller.signal });
+    const pingRes = await fetch('/api/ping?' + new URLSearchParams({ table: $('tableInput').value.trim() || 'Meja 01' }), { cache: 'no-store', signal: controller.signal });
     clearTimeout(timeout);
     if (!pingRes.ok) throw new Error('Ping failed');
 
-    const wasOffline = !isServerOnline;
-    reconnectDelayMs = 1500;
     setConnectionUI(true);
 
     // Always check the current menu while online: edits from Owner appear on customer screens.
@@ -416,25 +424,26 @@ async function checkServerAndSync(forceMenuRefresh = false) {
   } catch (e) {
     clearTimeout(timeout);
     setConnectionUI(false);
-    reconnectDelayMs = Math.min(reconnectDelayMs * 1.4, 8000);
+  } finally {
+    syncInProgress = false;
   }
 }
 
 function startAutoReconnectLoop() {
   if (reconnectTimer) clearInterval(reconnectTimer);
-  checkServerAndSync(true);
+  checkServerAndSync();
   reconnectTimer = setInterval(() => {
-    checkServerAndSync(false);
+    checkServerAndSync();
   }, 3000);
 }
 
 window.addEventListener('online', () => {
-  checkServerAndSync(true);
+  checkServerAndSync();
 });
 
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) {
-    checkServerAndSync(true);
+    checkServerAndSync();
   }
 });
 
