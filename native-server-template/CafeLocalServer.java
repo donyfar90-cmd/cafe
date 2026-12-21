@@ -120,43 +120,11 @@ public class CafeLocalServer extends NanoHTTPD {
         prefs.edit().putString("cafe_orders", orders.toString()).apply();
     }
 
-    private String readRawBody(IHTTPSession session) throws IOException {
+    private String readRawBody(IHTTPSession session) throws IOException, ResponseException {
         Map<String, String> files = new HashMap<>();
-        try {
-            session.parseBody(files);
-        } catch (Exception ignored) {
-        }
+        session.parseBody(files);
         String body = files.get("postData");
-        if (body != null && !body.trim().isEmpty()) {
-            return body;
-        }
-        InputStream in = session.getInputStream();
-        if (in == null) return "";
-        String lenStr = session.getHeaders().get("content-length");
-        int contentLength = 0;
-        if (lenStr != null) {
-            try {
-                contentLength = Integer.parseInt(lenStr.trim());
-            } catch (NumberFormatException ignored) {
-            }
-        }
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        byte[] buf = new byte[4096];
-        if (contentLength > 0) {
-            int remaining = contentLength;
-            while (remaining > 0) {
-                int read = in.read(buf, 0, Math.min(buf.length, remaining));
-                if (read == -1) break;
-                out.write(buf, 0, read);
-                remaining -= read;
-            }
-        } else {
-            int n;
-            while ((n = in.read(buf)) != -1) {
-                out.write(buf, 0, n);
-            }
-        }
-        return out.toString("UTF-8").trim();
+        return body == null ? "" : body.trim();
     }
 
     private JSONObject parseBody(IHTTPSession session) throws Exception {
@@ -249,13 +217,13 @@ public class CafeLocalServer extends NanoHTTPD {
                 return json(Response.Status.OK, "{\"ok\":true}");
             }
 
-            if (method == Method.GET && (uri.equals("/") || uri.equals("/index.html") || uri.equals("/customer.html") || uri.startsWith("/meja"))) {
+            if (method == Method.GET && (uri.equals("/") || uri.equals("/index.html") || uri.equals("/customer.html") || uri.matches("/meja/[A-Za-z0-9_-]+"))) {
                 return asset("index.html", "text/html; charset=utf-8");
             }
-            if (method == Method.GET && uri.equals("/style.css")) {
+            if (method == Method.GET && (uri.equals("/style.css") || uri.equals("/meja/style.css"))) {
                 return asset("style.css", "text/css; charset=utf-8");
             }
-            if (method == Method.GET && uri.equals("/app.js")) {
+            if (method == Method.GET && (uri.equals("/app.js") || uri.equals("/meja/app.js"))) {
                 return asset("app.js", "application/javascript; charset=utf-8");
             }
 
